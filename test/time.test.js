@@ -1,0 +1,92 @@
+/*
+  Start times are shared as an absolute instant plus a time zone, so two
+  browsers in different zones still agree on when the movie starts.
+*/
+
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import {
+  defaultTimeZone,
+  formatZonedStart,
+  localTimeZone,
+  parseSharedStart,
+  zonedWallTimeToUtcMs,
+} from "../src/time.js";
+
+describe("defaultTimeZone", () => {
+  it("uses the local zone when no zone has been saved", () => {
+    assert.equal(defaultTimeZone(""), localTimeZone());
+    assert.equal(defaultTimeZone("America/New_York"), "America/New_York");
+  });
+});
+
+describe("zonedWallTimeToUtcMs", () => {
+  it("converts a New York evening into the matching UTC instant", () => {
+    const ms = zonedWallTimeToUtcMs({
+      year: 2026,
+      month: 12,
+      day: 30,
+      hour: 20,
+      minute: 0,
+      second: 0,
+    }, "America/New_York");
+
+    assert.equal(new Date(ms).toISOString(), "2026-12-31T01:00:00.000Z");
+  });
+
+  it("shows that same instant as an earlier clock time in Los Angeles", () => {
+    const ms = Date.parse("2026-12-31T01:00:00.000Z");
+    assert.deepEqual(formatZonedStart(ms, "America/Los_Angeles"), {
+      date: "2026-12-30",
+      time: "17:00:00",
+      hour: "17",
+      minute: "00",
+      second: "00",
+    });
+  });
+
+  it("rejects a local time that does not exist in a DST spring-forward gap", () => {
+    const ms = zonedWallTimeToUtcMs({
+      year: 2026,
+      month: 3,
+      day: 8,
+      hour: 2,
+      minute: 30,
+      second: 0,
+    }, "America/New_York");
+
+    assert.equal(ms, null);
+  });
+});
+
+describe("parseSharedStart", () => {
+  it("reads a shared wall time and zone as one instant", () => {
+    assert.deepEqual(parseSharedStart({
+      startTime: "2026-12-30 20:00:00",
+      timeZone: "America/New_York",
+    }), {
+      startAt: "2026-12-31T01:00:00.000Z",
+      timeZone: "America/New_York",
+    });
+  });
+
+  it("prefers the absolute startAt value when a share includes it", () => {
+    assert.deepEqual(parseSharedStart({
+      startTime: "2026-12-30 20:00:00",
+      timeZone: "America/New_York",
+      startAt: "2026-12-31T01:00:00.000Z",
+    }), {
+      startAt: "2026-12-31T01:00:00.000Z",
+      timeZone: "America/New_York",
+    });
+  });
+
+  it("drops a start time that has no usable zone", () => {
+    assert.deepEqual(parseSharedStart({
+      startTime: "2026-12-30 20:00:00",
+    }), {
+      startAt: "",
+      timeZone: "",
+    });
+  });
+});

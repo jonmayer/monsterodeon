@@ -25,19 +25,13 @@ export function createClients(config) {
 }
 
 /**
- * Confirm the token works and, when a username was saved, that it matches.
+ * Confirm the token works. The token itself identifies the account.
  * Also returns the instance record, which includes the streaming URL and
  * the status character limit.
  */
 export async function verifyConnection(config) {
   const { rest } = createClients(config);
   const account = await rest.v1.accounts.verifyCredentials();
-  const expected = config.username.trim().replace(/^@/, "").toLowerCase();
-  const actual = (account.username || account.acct || "").toLowerCase();
-  const acct = (account.acct || "").toLowerCase();
-  if (expected && expected !== actual && expected !== acct && !acct.startsWith(`${expected}@`)) {
-    throw new Error(`Token belongs to @${account.acct}, not ${config.username}`);
-  }
   const instance = await rest.v2.instance.fetch();
   return { account, instance };
 }

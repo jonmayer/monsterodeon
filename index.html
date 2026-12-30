@@ -21,6 +21,7 @@
           <a href="#/" id="nav-player">Player</a>
           <a href="#/config" id="nav-config">Configuration</a>
           <button type="button" id="fullscreen-btn">Fullscreen</button>
+          <a href="/ABOUT.html" id="about-btn" target="_blank" rel="noopener">About</a>
         </nav>
       </header>
 
@@ -150,70 +151,213 @@
           <form id="movie-config-form" class="config-form">
             <h2>Movie Configuration</h2>
             <div class="movie-picker">
-              <label>
-                Saved movie
+              <div class="config-field">
+                <div class="config-label-row">
+                  <label for="movie-select">Saved movie</label>
+                  <span class="help-tip">
+                    <button type="button" class="help-btn" aria-label="Help for saved movie" aria-describedby="help-saved-movie">?</button>
+                    <span id="help-saved-movie" class="help-tip-text" role="tooltip">Choose a saved movie to restore its settings. New movie starts a blank configuration without deleting the movies already saved.</span>
+                  </span>
+                </div>
                 <select id="movie-select"></select>
-              </label>
-              <button type="button" id="movie-delete">Delete</button>
+              </div>
+              <span class="help-tip">
+                <button type="button" id="movie-delete" aria-describedby="help-movie-delete">Delete</button>
+                <span id="help-movie-delete" class="help-tip-text" role="tooltip">Remove the selected saved movie. Other saved movies stay in the list.</span>
+              </span>
             </div>
-            <label>Video name <input name="videoName" type="text" /></label>
-            <label>Video URL <input name="videoUrl" type="url" placeholder="https://example.com/movie.mp4" /></label>
-            <label>
-              Start time
-              <input type="datetime-local" id="schedule-input" step="1" />
-            </label>
+            <div class="config-field">
+              <div class="config-label-row">
+                <label for="video-name">Video name</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-label="Help for video name" aria-describedby="help-video-name">?</button>
+                  <span id="help-video-name" class="help-tip-text" role="tooltip">The name shown in the saved-movie list and in screenshot alt text. Each saved movie needs a unique name.</span>
+                </span>
+              </div>
+              <input id="video-name" name="videoName" type="text" />
+            </div>
+            <div class="config-field">
+              <div class="config-label-row">
+                <label for="video-url">Video URL</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-label="Help for video URL" aria-describedby="help-video-url">?</button>
+                  <span id="help-video-url" class="help-tip-text" role="tooltip">A CORS-enabled MP4, WebM, or HLS URL. Leave this blank to use the sample flower movie. YouTube, Twitch, and Vimeo embeds cannot be captured.</span>
+                </span>
+              </div>
+              <input id="video-url" name="videoUrl" type="url" placeholder="https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4" />
+            </div>
+            <div class="config-field">
+              <div class="config-label-row">
+                <label for="schedule-date">Start time</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-label="Help for start time" aria-describedby="help-start-time">?</button>
+                  <span id="help-start-time" class="help-tip-text" role="tooltip">The date and clock time when the movie should start, including seconds. Arm schedule begins the countdown. This tab must stay open until playback starts.</span>
+                </span>
+              </div>
+              <div class="start-time-row">
+                <input type="date" id="schedule-date" />
+                <input type="number" id="schedule-hour" min="0" max="23" inputmode="numeric" placeholder="HH" aria-label="Start hour" />
+                <span aria-hidden="true">:</span>
+                <input type="number" id="schedule-minute" min="0" max="59" inputmode="numeric" placeholder="MM" aria-label="Start minute" />
+                <span aria-hidden="true">:</span>
+                <input type="number" id="schedule-second" min="0" max="59" inputmode="numeric" placeholder="SS" aria-label="Start second" />
+              </div>
+            </div>
+            <div class="config-field">
+              <div class="config-label-row">
+                <label for="schedule-zone">Time zone</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-label="Help for time zone" aria-describedby="help-time-zone">?</button>
+                  <span id="help-time-zone" class="help-tip-text" role="tooltip">The time zone for the start time. It defaults to this browser's local time zone. Shares include the zone so someone in another zone still starts the movie at the same moment.</span>
+                </span>
+              </div>
+              <select id="schedule-zone"></select>
+              <p id="schedule-zone-note" class="config-status"></p>
+            </div>
             <div class="config-actions">
-              <button type="button" id="arm-btn">Arm schedule</button>
-              <button type="button" id="disarm-btn">Disarm</button>
+              <span class="help-tip">
+                <button type="button" id="schedule-btn" aria-describedby="help-schedule">Arm schedule</button>
+                <span id="help-schedule" class="help-tip-text" role="tooltip">Arm schedule starts the countdown and begins buffering. Disarm schedule cancels that countdown. The configuration screen stays open.</span>
+              </span>
+              <p id="config-schedule-status" class="config-status">No schedule armed</p>
             </div>
-            <p id="config-schedule-status" class="config-status">No schedule armed</p>
-            <label>Posting hashtags <textarea name="postHashtags" rows="3" placeholder="#monsterdon"></textarea></label>
-            <label>Followed hashtag <input name="followedHashtag" type="text" /></label>
-            <label>
-              Default visibility
-              <select name="visibility">
+            <div class="config-field">
+              <div class="config-label-row">
+                <label for="post-hashtags">Posting hashtags</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-label="Help for posting hashtags" aria-describedby="help-post-hashtags">?</button>
+                  <span id="help-post-hashtags" class="help-tip-text" role="tooltip">Tags appended to posts when they are not already in the text. Separate tags with spaces or commas. A leading # is optional.</span>
+                </span>
+              </div>
+              <textarea id="post-hashtags" name="postHashtags" rows="3" placeholder="#monsterdon"></textarea>
+            </div>
+            <div class="config-field">
+              <div class="config-label-row">
+                <label for="followed-hashtag">Followed hashtag</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-label="Help for followed hashtag" aria-describedby="help-followed-hashtag">?</button>
+                  <span id="help-followed-hashtag" class="help-tip-text" role="tooltip">The hashtag shown in the live pane. A leading # is optional, so monsterdon and #monsterdon both work.</span>
+                </span>
+              </div>
+              <input id="followed-hashtag" name="followedHashtag" type="text" />
+            </div>
+            <div class="config-field">
+              <div class="config-label-row">
+                <label for="visibility">Default visibility</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-label="Help for default visibility" aria-describedby="help-visibility">?</button>
+                  <span id="help-visibility" class="help-tip-text" role="tooltip">Who can see new posts unless you change visibility on the compose overlay: public, unlisted, followers only, or direct.</span>
+                </span>
+              </div>
+              <select id="visibility" name="visibility">
                 <option value="public">Public</option>
                 <option value="unlisted">Unlisted</option>
                 <option value="private">Followers only</option>
                 <option value="direct">Direct</option>
               </select>
-            </label>
-            <label class="checkbox"><input name="sensitive" type="checkbox" /> Mark posts as sensitive by default</label>
-            <label>Default content warning <input name="contentWarning" type="text" /></label>
+            </div>
+            <div class="config-field">
+              <div class="config-label-row">
+                <label class="checkbox"><input name="sensitive" type="checkbox" /> Mark posts as sensitive by default</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-label="Help for sensitive posts" aria-describedby="help-sensitive">?</button>
+                  <span id="help-sensitive" class="help-tip-text" role="tooltip">Marks new posts as sensitive by default, so images stay hidden until a viewer chooses to reveal them.</span>
+                </span>
+              </div>
+            </div>
+            <div class="config-field">
+              <div class="config-label-row">
+                <label for="content-warning">Default content warning</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-label="Help for content warning" aria-describedby="help-content-warning">?</button>
+                  <span id="help-content-warning" class="help-tip-text" role="tooltip">Default warning text shown on new posts. Leave this blank for no content warning.</span>
+                </span>
+              </div>
+              <input id="content-warning" name="contentWarning" type="text" />
+            </div>
             <div class="config-actions">
-              <button type="submit">Save</button>
-              <button type="button" id="movie-test-connection">Test connection</button>
-              <button type="button" id="movie-share">Share</button>
+              <span class="help-tip">
+                <button type="submit" aria-describedby="help-movie-save">Save</button>
+                <span id="help-movie-save" class="help-tip-text" role="tooltip">Save this movie configuration under its video name.</span>
+              </span>
+              <span class="help-tip">
+                <button type="button" id="movie-test-connection" aria-describedby="help-movie-test">Test connection</button>
+                <span id="help-movie-test" class="help-tip-text" role="tooltip">Check that the video URL can be played. A blank URL tests the sample flower movie.</span>
+              </span>
+              <span class="help-tip">
+                <button type="button" id="movie-share" aria-describedby="help-share">Share</button>
+                <span id="help-share" class="help-tip-text" role="tooltip">Show a #monsterodeon post that another Monsterodeon page can import as a movie configuration.</span>
+              </span>
             </div>
             <p id="movie-config-status" class="config-status"></p>
           </form>
 
           <form id="user-config-form" class="config-form">
             <h2>User Configuration</h2>
-            <label>Mastodon server <input name="mastodonServer" type="url" placeholder="https://monsterdon.social" /></label>
-            <label>Username <input name="username" type="text" /></label>
-            <div class="token-field">
-              <div class="token-label-row">
+            <div class="config-field">
+              <div class="config-label-row">
+                <label for="mastodon-server">Mastodon server</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-label="Help for Mastodon server" aria-describedby="help-mastodon-server">?</button>
+                  <span id="help-mastodon-server" class="help-tip-text" role="tooltip">The Mastodon server URL, such as https://monsterdon.social.</span>
+                </span>
+              </div>
+              <input id="mastodon-server" name="mastodonServer" type="url" placeholder="https://monsterdon.social" />
+            </div>
+            <div class="config-field">
+              <div class="config-label-row">
                 <label for="access-token">Access token</label>
-                <button type="button" id="token-help-btn" class="help-btn" aria-haspopup="dialog" aria-controls="token-help" title="How to create an access token">?</button>
+                <span class="help-tip">
+                  <button type="button" id="token-help-btn" class="help-btn" aria-label="Help for access token" aria-describedby="help-access-token" aria-haspopup="dialog" aria-controls="token-help">?</button>
+                  <span id="help-access-token" class="help-tip-text" role="tooltip">A Mastodon access token with read and write scopes. Click this icon for steps to create one on a normal Mastodon server.</span>
+                </span>
               </div>
               <input id="access-token" name="accessToken" type="password" autocomplete="off" />
             </div>
-            <label>Screenshot height <input name="screenshotHeight" type="number" min="1" placeholder="Native height" /></label>
-            <label>JPEG quality <input name="jpegQuality" type="number" min="0.1" max="1" step="0.05" /></label>
-            <div class="token-field">
-              <div class="token-label-row">
+            <div class="config-field">
+              <div class="config-label-row">
+                <label for="screenshot-height">Screenshot height</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-label="Help for screenshot height" aria-describedby="help-screenshot-height">?</button>
+                  <span id="help-screenshot-height" class="help-tip-text" role="tooltip">Scale screenshots to this height in pixels and keep the aspect ratio. Leave this blank for the native video height.</span>
+                </span>
+              </div>
+              <input id="screenshot-height" name="screenshotHeight" type="number" min="1" placeholder="Native height" />
+            </div>
+            <div class="config-field">
+              <div class="config-label-row">
+                <label for="jpeg-quality">JPEG quality</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-label="Help for JPEG quality" aria-describedby="help-jpeg-quality">?</button>
+                  <span id="help-jpeg-quality" class="help-tip-text" role="tooltip">Screenshot encoding quality from 0.10 to 1.00. Higher values look sharper and make larger files. The default is 0.85.</span>
+                </span>
+                <span id="jpeg-quality-value">0.85</span>
+              </div>
+              <input id="jpeg-quality" name="jpegQuality" type="range" min="0.1" max="1" step="0.05" value="0.85" />
+            </div>
+            <div class="config-field">
+              <div class="config-label-row">
                 <label for="emcees">Emcees</label>
                 <span class="help-tip">
-                  <button type="button" class="help-btn" aria-describedby="emcees-help" title="What Emcees do">?</button>
-                  <span id="emcees-help" class="help-tip-text" role="tooltip">Emcees are Mastodon accounts this page checks while it is open. If an emcee posts a #monsterodeon movie share, that movie is imported as a new configuration. A saved movie with the same video name is left unchanged.</span>
+                  <button type="button" class="help-btn" aria-label="Help for emcees" aria-describedby="emcees-help">?</button>
+                  <span id="emcees-help" class="help-tip-text" role="tooltip">Emcees are Mastodon accounts whose recent posts Poll Emcees scans for #monsterodeon movie shares. You choose which found movies to import. A saved movie with the same video name is left unchanged.</span>
                 </span>
               </div>
               <textarea id="emcees" name="emcees" rows="3" placeholder="@host or @host@server, one per line"></textarea>
             </div>
             <div class="config-actions">
-              <button type="submit">Save</button>
-              <button type="button" id="user-test-connection">Test connection</button>
+              <span class="help-tip">
+                <button type="submit" aria-describedby="help-user-save">Save</button>
+                <span id="help-user-save" class="help-tip-text" role="tooltip">Save the Mastodon settings, screenshot height, JPEG quality, and emcees.</span>
+              </span>
+              <span class="help-tip">
+                <button type="button" id="user-test-connection" aria-describedby="help-user-test">Test connection</button>
+                <span id="help-user-test" class="help-tip-text" role="tooltip">Check that the access token can talk to the Mastodon server.</span>
+              </span>
+              <span class="help-tip">
+                <button type="button" id="poll-emcees" aria-describedby="help-poll-emcees">Poll Emcees</button>
+                <span id="help-poll-emcees" class="help-tip-text" role="tooltip">Scan recent posts from each emcee for #monsterodeon movie shares, then choose which ones to import.</span>
+              </span>
             </div>
             <p id="user-config-status" class="config-status"></p>
           </form>
@@ -241,6 +385,22 @@
           <p>Keep the token private. It can read and post as your account. After saving the server and token, use Test connection to confirm they work.</p>
           <div class="config-actions">
             <button type="button" id="token-help-close">Close</button>
+          </div>
+        </div>
+      </div>
+
+      <!--
+        Poll Emcees lists movie shares found in emcee feeds. The user
+        chooses which ones to import.
+      -->
+      <div id="emcee-overlay" class="help-overlay hidden">
+        <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="emcee-title">
+          <h2 id="emcee-title">Import movie configurations</h2>
+          <p id="emcee-poll-status" class="config-status">Scanning emcee feeds...</p>
+          <div id="emcee-results" class="emcee-results"></div>
+          <div class="config-actions">
+            <button type="button" id="emcee-import">Import</button>
+            <button type="button" id="emcee-close">Close</button>
           </div>
         </div>
       </div>

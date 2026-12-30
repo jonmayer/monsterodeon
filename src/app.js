@@ -11,6 +11,7 @@ import {
   blankMovie,
   findMovieByName,
   loadAppState,
+  shouldImportSharedMovie,
   movieFromConfig,
   movieLabel,
   NEW_MOVIE_VALUE,
@@ -32,9 +33,16 @@ import {
   parseMovieShare,
   SHARE_HASHTAG,
 } from "./share.js";
+import {
+  defaultTimeZone,
+  formatZoneOffset,
+  formatZonedStart,
+  listTimeZones,
+  localTimeZone,
+  parseStartAt,
+  zonedWallTimeToUtcMs,
+} from "./time.js";
 
-const SEEN_SHARES_KEY = "monsterodeon.seenShares";
-const EMCEE_POLL_MS = 60000;
 
 /* ------------------------------------------------------------------
    DOM references and page state
@@ -64,9 +72,13 @@ const els = {
   timeReadout: document.querySelector("#time-readout"),
   durationReadout: document.querySelector("#duration-readout"),
   skewReadout: document.querySelector("#skew-readout"),
-  scheduleInput: document.querySelector("#schedule-input"),
-  armBtn: document.querySelector("#arm-btn"),
-  disarmBtn: document.querySelector("#disarm-btn"),
+  scheduleDate: document.querySelector("#schedule-date"),
+  scheduleHour: document.querySelector("#schedule-hour"),
+  scheduleMinute: document.querySelector("#schedule-minute"),
+  scheduleSecond: document.querySelector("#schedule-second"),
+  scheduleZone: document.querySelector("#schedule-zone"),
+  scheduleZoneNote: document.querySelector("#schedule-zone-note"),
+  scheduleBtn: document.querySelector("#schedule-btn"),
   scheduleStatus: document.querySelector("#schedule-status"),
   configScheduleStatus: document.querySelector("#config-schedule-status"),
   fullscreenBtn: document.querySelector("#fullscreen-btn"),
@@ -79,9 +91,16 @@ const els = {
   userConfigForm: document.querySelector("#user-config-form"),
   movieConfigStatus: document.querySelector("#movie-config-status"),
   userConfigStatus: document.querySelector("#user-config-status"),
+  jpegQualityValue: document.querySelector("#jpeg-quality-value"),
   movieTestConnection: document.querySelector("#movie-test-connection"),
   movieShare: document.querySelector("#movie-share"),
   userTestConnection: document.querySelector("#user-test-connection"),
+  pollEmceesBtn: document.querySelector("#poll-emcees"),
+  emceeOverlay: document.querySelector("#emcee-overlay"),
+  emceePollStatus: document.querySelector("#emcee-poll-status"),
+  emceeResults: document.querySelector("#emcee-results"),
+  emceeImport: document.querySelector("#emcee-import"),
+  emceeClose: document.querySelector("#emcee-close"),
   shareOverlay: document.querySelector("#share-overlay"),
   shareText: document.querySelector("#share-text"),
   shareStatus: document.querySelector("#share-status"),
@@ -124,9 +143,8 @@ const state = {
   maxChars: 500,
   publishing: false,
   shareIdempotencyKey: null,
-  seenShareIds: new Set(),
-  emceePollTimer: null,
   pollingEmcees: false,
+  emceeCandidates: [],
 };
 
 /* ------------------------------------------------------------------
@@ -152,6 +170,15 @@ function fillConfigForm(form) {
     if (field.type === "checkbox") field.checked = Boolean(value);
     else field.value = value ?? "";
   }
+  if (form.elements.jpegQuality) updateJpegQualityLabel();
+  if (form === els.movieConfigForm) fillScheduleFields(state.config);
+}
+
+/** Show the slider's current JPEG quality beside the label. */
+function updateJpegQualityLabel() {
+  const field = els.userConfigForm.elements.jpegQuality;
+  const quality = Math.min(1, Math.max(0.1, Number(field.value || 0.85)));
+  els.jpegQualityValue.textContent = quality.toFixed(2);
 }
 
 function fillAllConfigForms() {
@@ -189,6 +216,7 @@ function applyMovieToForm(movie) {
     if (field.type === "checkbox") field.checked = Boolean(value);
     else field.value = value ?? "";
   }
+  fillScheduleFields(draft);
 }
 
 async function activateMovie(movieId) {
@@ -215,7 +243,89 @@ function readConfigSection(form) {
   }
   next.captureKey = "c";
   next.resyncKey = "r";
+  if (form === els.movieConfigForm) Object.assign(next, readScheduleFields());
   return next;
+}
+
+/** Fill the time-zone list once, with this browser's zone first. */
+function fillTimeZoneSelect() {
+  els.scheduleZone.replaceChildren();
+  const local = localTimeZone();
+  for (const zone of listTimeZones()) {
+    const option = document.createElement("option");
+    option.value = zone;
+    option.textContent = zone === local ? `${zone} (local)` : zone;
+    els.scheduleZone.append(option);
+  }
+  els.scheduleZone.value = local;
+}
+
+/**
+ * Show a saved start instant in the split date and time fields.
+ * An imported movie is converted to this browser's zone before it is saved.
+ */
+function fillScheduleFields(config) {
+  els.scheduleZone.value = defaultTimeZone(config.timeZone);
+
+  const startMs = parseStartAt(config.startAt);
+  if (startMs === null) {
+    els.scheduleDate.value = "";
+    els.scheduleHour.value = "";
+    els.scheduleMinute.value = "";
+    els.scheduleSecond.value = "";
+    updateScheduleZoneNote();
+    return;
+  }
+
+  const parts = formatZonedStart(startMs, els.scheduleZone.value);
+  els.scheduleDate.value = parts.date;
+  els.scheduleHour.value = parts.hour;
+  els.scheduleMinute.value = parts.minute;
+  els.scheduleSecond.value = parts.second;
+  updateScheduleZoneNote();
+}
+
+/** Read the split start-time controls as an absolute instant and zone. */
+function readScheduleFields() {
+  const timeZone = defaultTimeZone(els.scheduleZone.value);
+  const date = els.scheduleDate.value;
+  if (!date) return { startAt: "", timeZone };
+
+  if (els.scheduleHour.value === "" || els.scheduleMinute.value === "") {
+    return { startAt: "", timeZone };
+  }
+  const hour = Number(els.scheduleHour.value);
+  const minute = Number(els.scheduleMinute.value);
+  const second = els.scheduleSecond.value === "" ? 0 : Number(els.scheduleSecond.value);
+  if (![hour, minute, second].every(Number.isInteger)) return { startAt: "", timeZone };
+
+  const [year, month, day] = date.split("-").map(Number);
+  const startMs = zonedWallTimeToUtcMs({ year, month, day, hour, minute, second }, timeZone);
+  return {
+    startAt: startMs === null ? "" : new Date(startMs).toISOString(),
+    timeZone,
+  };
+}
+
+/** Show the zone offset, and the local clock time when the zone is not local. */
+function updateScheduleZoneNote() {
+  const schedule = readScheduleFields();
+  const startMs = parseStartAt(schedule.startAt);
+  if (startMs === null) {
+    els.scheduleZoneNote.textContent = "";
+    return;
+  }
+
+  const offset = formatZoneOffset(startMs, schedule.timeZone);
+  const localZone = localTimeZone();
+  if (schedule.timeZone === localZone) {
+    els.scheduleZoneNote.textContent = offset;
+    return;
+  }
+
+  const local = formatZonedStart(startMs, localZone);
+  els.scheduleZoneNote.textContent =
+    `${offset}. Your local time: ${local.date} ${local.time} ${localZone}`;
 }
 
 /* ------------------------------------------------------------------
@@ -325,6 +435,18 @@ function disarmSchedule() {
   els.countdownOverlay.classList.add("hidden");
   els.autoplayOverlay.classList.add("hidden");
   setScheduleStatus("No schedule armed");
+  updateScheduleButton();
+}
+
+/** One button arms a disarmed movie and disarms an armed movie. */
+function updateScheduleButton() {
+  const armed = Boolean(state.scheduleAt);
+  els.scheduleBtn.textContent = armed ? "Disarm schedule" : "Arm schedule";
+}
+
+async function toggleSchedule() {
+  if (state.scheduleAt) disarmSchedule();
+  else await armSchedule();
 }
 
 function remainingMs() {
@@ -375,21 +497,22 @@ function tickSchedule() {
 
 /** Start buffering now, then begin playback when the chosen clock time arrives. */
 async function armSchedule() {
-  const value = els.scheduleInput.value;
-  if (!value) {
-    setScheduleStatus("Pick a start time first.");
+  const schedule = readScheduleFields();
+  const startMs = parseStartAt(schedule.startAt);
+  if (startMs === null) {
+    setScheduleStatus("Pick a start date and time first.");
     return;
   }
-  state.scheduleAt = new Date(value).getTime();
+  state.scheduleAt = startMs;
   els.video.pause();
   els.video.currentTime = 0;
   await loadCurrentVideo();
-  setScheduleStatus(`Armed for ${new Date(state.scheduleAt).toLocaleString()}`);
+  const shown = formatZonedStart(state.scheduleAt, schedule.timeZone);
+  setScheduleStatus(`Armed for ${shown.date} ${shown.time} ${schedule.timeZone}`);
   if (state.scheduleTimer) clearInterval(state.scheduleTimer);
   state.scheduleTimer = setInterval(tickSchedule, 200);
   tickSchedule();
-  // The countdown lives on the player, so leave the configuration page.
-  if (location.hash.startsWith("#/config")) location.hash = "#/";
+  updateScheduleButton();
 }
 
 /** Seek to the timestamp the scheduled timeline says we should be at. */
@@ -420,20 +543,8 @@ function shareOpen() {
   return !els.shareOverlay.classList.contains("hidden");
 }
 
-state.seenShareIds = loadSeenShareIds();
-
-function loadSeenShareIds() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(SEEN_SHARES_KEY) || "[]");
-    return new Set(Array.isArray(saved) ? saved : []);
-  } catch {
-    return new Set();
-  }
-}
-
-function rememberShareId(id) {
-  state.seenShareIds.add(id);
-  localStorage.setItem(SEEN_SHARES_KEY, JSON.stringify([...state.seenShareIds].slice(-500)));
+function emceeOpen() {
+  return !els.emceeOverlay.classList.contains("hidden");
 }
 
 function openShare() {
@@ -462,19 +573,14 @@ function closeShare() {
  * Add a parsed share as a new movie. An existing movie with the same
  * video name is left unchanged.
  */
-function importSharedMovie(movie, sourceLabel) {
-  if (findMovieByName(state.movies, movie.videoName)) return false;
+function importSharedMovie(movie) {
+  if (!shouldImportSharedMovie(state.movies, movie)) return false;
+  const imported = { ...movie };
+  if (imported.startAt) imported.timeZone = localTimeZone();
   state.movies.push({
     id: crypto.randomUUID(),
-    ...movie,
+    ...imported,
   });
-  persistState();
-  renderMovieSelect();
-  setSectionStatus(
-    els.movieConfigStatus,
-    `Imported ${movie.videoName} from ${sourceLabel}.`,
-    "ok",
-  );
   return true;
 }
 
@@ -484,36 +590,112 @@ function statusHasShareTag(status) {
   return htmlToPlainText(status.content).toLowerCase().includes(`#${SHARE_HASHTAG}`);
 }
 
+function closeEmceePoll() {
+  els.emceeOverlay.classList.add("hidden");
+  state.emceeCandidates = [];
+  els.pollEmceesBtn.focus();
+}
+
+function renderEmceeCandidates(candidates) {
+  els.emceeResults.replaceChildren();
+  state.emceeCandidates = candidates;
+  for (const [index, candidate] of candidates.entries()) {
+    const label = document.createElement("label");
+    label.className = "emcee-choice";
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.dataset.index = String(index);
+    checkbox.checked = candidate.canImport;
+    checkbox.disabled = !candidate.canImport;
+    const text = document.createElement("span");
+    text.textContent = candidate.movie.videoName;
+    const detail = document.createElement("small");
+    detail.textContent = candidate.canImport
+      ? `From ${candidate.sourceLabel}`
+      : `From ${candidate.sourceLabel}. Already saved.`;
+    text.append(detail);
+    label.append(checkbox, text);
+    els.emceeResults.append(label);
+  }
+  els.emceeImport.disabled = !candidates.some((candidate) => candidate.canImport);
+}
+
+/**
+ * Scan each emcee's recent posts for #monsterodeon movie shares.
+ * The popup lists what was found so the user can choose what to import.
+ */
 async function pollEmcees() {
   if (state.pollingEmcees) return;
-  const emcees = parseEmceeList(state.config.emcees);
-  if (!emcees.length || !hasMastodonConfig(state.config)) return;
+  const draft = readConfigSection(els.userConfigForm);
+  const emcees = parseEmceeList(draft.emcees);
+  els.emceeOverlay.classList.remove("hidden");
+  els.emceeResults.replaceChildren();
+  els.emceeImport.disabled = true;
+  state.emceeCandidates = [];
+
+  if (!hasMastodonConfig(draft)) {
+    els.emceePollStatus.textContent = "Save a Mastodon server and access token before polling emcees.";
+    return;
+  }
+  if (!emcees.length) {
+    els.emceePollStatus.textContent = "Add at least one emcee account before polling.";
+    return;
+  }
 
   state.pollingEmcees = true;
+  els.emceePollStatus.textContent = "Scanning emcee feeds...";
+  els.pollEmceesBtn.disabled = true;
+  const candidates = [];
+  const seenNames = new Set();
   try {
     for (const acct of emcees) {
-      const account = await lookupAccount(state.config, acct);
-      const statuses = await fetchAccountStatuses(state.config, account.id);
+      const account = await lookupAccount(draft, acct);
+      const statuses = await fetchAccountStatuses(draft, account.id);
       for (const status of statuses) {
         const source = status.reblog || status;
-        if (state.seenShareIds.has(source.id) || !statusHasShareTag(source)) continue;
+        if (!statusHasShareTag(source)) continue;
         const movie = parseMovieShare(htmlToPlainText(source.content));
-        rememberShareId(source.id);
         if (!movie) continue;
-        importSharedMovie(movie, `@${account.acct}`);
+        const nameKey = movie.videoName.trim().toLowerCase();
+        if (seenNames.has(nameKey)) continue;
+        seenNames.add(nameKey);
+        candidates.push({
+          movie,
+          sourceLabel: `@${account.acct}`,
+          canImport: shouldImportSharedMovie(state.movies, movie),
+        });
       }
     }
-  } catch {
-    // A failed poll should not interrupt playback. The next interval retries.
+    renderEmceeCandidates(candidates);
+    els.emceePollStatus.textContent = candidates.length
+      ? "Select the movie configurations to import."
+      : "No #monsterodeon movie shares were found.";
+  } catch (error) {
+    els.emceePollStatus.textContent = error.message || "Could not scan the emcee feeds.";
   } finally {
     state.pollingEmcees = false;
+    els.pollEmceesBtn.disabled = false;
   }
 }
 
-function startEmceePolling() {
-  if (state.emceePollTimer) clearInterval(state.emceePollTimer);
-  pollEmcees();
-  state.emceePollTimer = setInterval(pollEmcees, EMCEE_POLL_MS);
+function importSelectedEmceeMovies() {
+  const selected = [...els.emceeResults.querySelectorAll("input[type=checkbox]:checked")];
+  let imported = 0;
+  for (const checkbox of selected) {
+    const candidate = state.emceeCandidates[Number(checkbox.dataset.index)];
+    if (candidate && importSharedMovie(candidate.movie)) imported += 1;
+  }
+  if (imported) {
+    persistState();
+    renderMovieSelect();
+  }
+  els.emceePollStatus.textContent = imported
+    ? `Imported ${imported} movie configuration${imported === 1 ? "" : "s"}.`
+    : "No movie configurations were imported.";
+  els.emceeImport.disabled = true;
+  for (const checkbox of els.emceeResults.querySelectorAll("input[type=checkbox]")) {
+    checkbox.disabled = true;
+  }
 }
 
 function openTokenHelp() {
@@ -527,8 +709,7 @@ function closeTokenHelp() {
 }
 
 function updateCharCount() {
-  const text = appendHashtags(els.composeText.value, state.config.postHashtags);
-  els.composeCount.textContent = `${text.length} / ${state.maxChars}`;
+  els.composeCount.textContent = `${els.composeText.value.length} / ${state.maxChars}`;
 }
 
 function closeCompose() {
@@ -546,7 +727,8 @@ function openCompose(mode, capture = null) {
     idempotencyKey: crypto.randomUUID(),
   };
   els.composeTitle.textContent = mode === "image" ? "Publish screenshot" : "Text-only post";
-  els.composeText.value = "";
+  // Put the default tags in the box so the user can edit or remove them.
+  els.composeText.value = appendHashtags("", state.config.postHashtags);
   els.composeVisibility.value = state.config.visibility;
   els.composeSensitive.checked = Boolean(state.config.sensitive);
   els.composeCw.value = state.config.contentWarning || "";
@@ -639,7 +821,7 @@ async function publishCompose() {
     els.composeStatus.textContent = "Save Mastodon server and access token before publishing.";
     return;
   }
-  const text = appendHashtags(els.composeText.value, state.config.postHashtags);
+  const text = els.composeText.value.trim();
   if (!text && state.compose.mode !== "image") {
     els.composeStatus.textContent = "Enter some text before publishing.";
     return;
@@ -712,7 +894,12 @@ function bindHotkeys() {
       closeShare();
       return;
     }
-    if (helpOpen() || shareOpen()) return;
+    if (event.key === "Escape" && emceeOpen()) {
+      event.preventDefault();
+      closeEmceePoll();
+      return;
+    }
+    if (helpOpen() || shareOpen() || emceeOpen()) return;
     if (isTypingTarget(event.target)) {
       if (event.key === "Escape" && overlayOpen()) {
         event.preventDefault();
@@ -785,8 +972,11 @@ els.resyncBtn.addEventListener("click", resync);
 els.postBtn.addEventListener("click", () => {
   if (!overlayOpen()) openCompose("text");
 });
-els.armBtn.addEventListener("click", armSchedule);
-els.disarmBtn.addEventListener("click", disarmSchedule);
+for (const field of [els.scheduleDate, els.scheduleHour, els.scheduleMinute, els.scheduleSecond, els.scheduleZone]) {
+  field.addEventListener("input", updateScheduleZoneNote);
+  field.addEventListener("change", updateScheduleZoneNote);
+}
+els.scheduleBtn.addEventListener("click", toggleSchedule);
 els.clickToStart.addEventListener("click", async () => {
   els.autoplayOverlay.classList.add("hidden");
   await els.video.play();
@@ -798,6 +988,7 @@ els.fullscreenBtn.addEventListener("click", async () => {
 document.querySelectorAll("[data-skip]").forEach((button) => {
   button.addEventListener("click", () => state.player.skip(Number(button.dataset.skip)));
 });
+bindHelpTips();
 els.tokenHelpBtn.addEventListener("click", openTokenHelp);
 els.tokenHelpClose.addEventListener("click", closeTokenHelp);
 els.tokenHelp.addEventListener("click", (event) => {
@@ -888,6 +1079,8 @@ els.movieConfigForm.addEventListener("submit", async (event) => {
   await initPlayer();
 });
 
+els.userConfigForm.elements.jpegQuality.addEventListener("input", updateJpegQualityLabel);
+
 els.userConfigForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   state.config = readConfigSection(els.userConfigForm);
@@ -895,7 +1088,6 @@ els.userConfigForm.addEventListener("submit", async (event) => {
   setSectionStatus(els.userConfigStatus, "Saved.", "ok");
   fillConfigForm(els.userConfigForm);
   await initPlayer();
-  startEmceePolling();
 });
 
 els.movieShare.addEventListener("click", openShare);
@@ -956,6 +1148,13 @@ els.movieTestConnection.addEventListener("click", async () => {
   }
 });
 
+els.pollEmceesBtn.addEventListener("click", pollEmcees);
+els.emceeImport.addEventListener("click", importSelectedEmceeMovies);
+els.emceeClose.addEventListener("click", closeEmceePoll);
+els.emceeOverlay.addEventListener("click", (event) => {
+  if (event.target === els.emceeOverlay) closeEmceePoll();
+});
+
 els.userTestConnection.addEventListener("click", async () => {
   const draft = readConfigSection(els.userConfigForm);
   try {
@@ -966,12 +1165,44 @@ els.userTestConnection.addEventListener("click", async () => {
   }
 });
 
+/** Keep a help tooltip inside the viewport and above the scrolling config page. */
+function placeHelpTip(tip) {
+  const text = tip.querySelector(".help-tip-text");
+  const anchor = tip.querySelector(".help-btn") || tip.querySelector("button") || tip;
+  if (!text || !anchor) return;
+  text.style.display = "block";
+  const rect = anchor.getBoundingClientRect();
+  const width = text.offsetWidth;
+  const height = text.offsetHeight;
+  const left = Math.min(Math.max(8, rect.left), window.innerWidth - width - 8);
+  const below = rect.bottom + 6;
+  const top = below + height > window.innerHeight - 8 ? rect.top - height - 6 : below;
+  text.style.left = `${left}px`;
+  text.style.top = `${Math.max(8, top)}px`;
+  text.style.display = "";
+}
+
+function bindHelpTips() {
+  for (const tip of document.querySelectorAll(".help-tip")) {
+    const place = () => placeHelpTip(tip);
+    tip.addEventListener("mouseenter", place);
+    tip.addEventListener("focusin", place);
+  }
+  const replaceOpenTip = () => {
+    const open = document.querySelector(".help-tip:hover, .help-tip:has(:focus-visible)");
+    if (open) placeHelpTip(open);
+  };
+  els.configView.addEventListener("scroll", replaceOpenTip);
+  window.addEventListener("resize", replaceOpenTip);
+}
+
 window.addEventListener("hashchange", showView);
 bindDivider();
 bindHotkeys();
+fillTimeZoneSelect();
 fillAllConfigForms();
+updateScheduleButton();
 showView();
 els.videoPane.tabIndex = -1;
 initPlayer();
-startEmceePolling();
 setInterval(updateReadout, 250);

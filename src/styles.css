@@ -94,7 +94,8 @@ button:disabled {
   In fullscreen the shell is the viewport, so the configuration page
   has to scroll inside itself. Outside fullscreen the window can scroll.
 */
-#config-view {
+#config-view,
+#about-view {
   flex: 1;
   min-height: 0;
   overflow: auto;
@@ -102,6 +103,7 @@ button:disabled {
 
 .topbar,
 .controls,
+.about-page,
 .config-page,
 .config-form,
 .feed-pane,
@@ -132,6 +134,14 @@ button:disabled {
 .compose-status,
 .countdown-note {
   color: var(--muted);
+}
+
+.config-form .config-status {
+  margin: 0;
+}
+
+.config-status:empty {
+  display: none;
 }
 
 .topbar nav {
@@ -384,6 +394,7 @@ button:disabled {
    Configuration form
    ------------------------------------------------------------------ */
 
+.about-page,
 .config-page {
   max-width: 720px;
   margin: 1.2rem auto;
@@ -395,9 +406,39 @@ button:disabled {
   gap: 1rem;
 }
 
+.about-page h1,
+.about-page h2,
 .config-page h1,
 .config-form h2 {
   margin: 0;
+}
+
+.about-page h2 {
+  margin-top: 0.4rem;
+}
+
+.about-page p,
+.about-page li {
+  color: var(--text);
+  line-height: 1.45;
+}
+
+.about-page p,
+.about-page ul,
+.about-page ol {
+  margin: 0;
+}
+
+.about-page ul,
+.about-page ol {
+  padding-left: 1.2rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.about-page code {
+  color: var(--accent);
 }
 
 .config-form {
@@ -432,13 +473,26 @@ button:disabled {
   align-items: center;
 }
 
+#jpeg-quality-value {
+  margin-left: auto;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.config-form input[type="range"] {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  accent-color: var(--accent);
+}
+
 .movie-picker {
   display: flex;
   gap: 0.5rem;
   align-items: end;
 }
 
-.movie-picker label {
+.movie-picker .config-field {
   flex: 1;
 }
 
@@ -446,16 +500,41 @@ button:disabled {
   height: 2.35rem;
 }
 
-.token-field {
+.config-field {
   display: flex;
   flex-direction: column;
   gap: 0.3rem;
 }
 
-.token-label-row {
+.start-time-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  align-items: center;
+}
+
+.start-time-row input[type="date"] {
+  flex: 1;
+  min-width: 10rem;
+}
+
+.start-time-row input[type="number"] {
+  width: 4.2rem;
+}
+
+.config-label-row {
   display: flex;
   align-items: center;
   gap: 0.4rem;
+}
+
+#schedule-btn {
+  min-width: 9.5rem;
+}
+
+.config-label-row label {
+  flex-direction: row;
+  align-items: center;
 }
 
 .help-btn {
@@ -474,11 +553,9 @@ button:disabled {
 
 .help-tip-text {
   display: none;
-  position: absolute;
-  left: 0;
-  top: calc(100% + 0.35rem);
-  z-index: 8;
-  width: min(280px, 70vw);
+  position: fixed;
+  z-index: 20;
+  width: min(320px, 70vw);
   padding: 0.5rem 0.6rem;
   border: 1px solid var(--line);
   border-radius: 6px;
@@ -490,7 +567,7 @@ button:disabled {
 }
 
 .help-tip:hover .help-tip-text,
-.help-tip:focus-within .help-tip-text {
+.help-tip:has(:focus-visible) .help-tip-text {
   display: block;
 }
 
@@ -524,6 +601,29 @@ button:disabled {
 
 .help-card p {
   margin: 0;
+  color: var(--muted);
+}
+
+.emcee-results {
+  display: flex;
+  flex-direction: column;
+  gap: 0.45rem;
+  max-height: 50vh;
+  overflow: auto;
+}
+
+.emcee-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.emcee-choice span {
+  color: var(--text);
+}
+
+.emcee-choice small {
+  display: block;
   color: var(--muted);
 }
 

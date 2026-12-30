@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>About Monsterodeon</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <div id="shell">
+      <header class="topbar">
+        <div class="brand">
+          <strong>Monsterodeon</strong>
+          <span>About</span>
+        </div>
+        <nav>
+          <a href="/">Player</a>
+        </nav>
+      </header>
+
+      <main id="about-view">
+        <article class="about-page">
+          <h1>About Monsterodeon</h1>
+          <p>Monsterodeon is a browser page for watching a movie together. It plays a video, follows a live Mastodon hashtag, and lets you capture screenshots and post them without leaving the page.</p>
+          <p>The page runs locally in your browser. Settings stay in this browser. Nothing is sent to a Monsterodeon server.</p>
+
+          <h2>What you need</h2>
+          <ul>
+            <li>A video URL that the browser can play and that allows cross-origin access. MP4, WebM, and HLS (<code>.m3u8</code>) work.</li>
+            <li>YouTube, Twitch, and Vimeo embed pages cannot be captured.</li>
+            <li>For the live pane and posting: a Mastodon server and an access token with <strong>read</strong> and <strong>write</strong> permission.</li>
+          </ul>
+          <p>If you leave the video URL blank, Monsterodeon plays a short sample movie.</p>
+
+          <h2>Watch a movie</h2>
+          <ol>
+            <li>Open <strong>Configuration</strong>.</li>
+            <li>In <strong>Movie Configuration</strong>, enter a video name and URL, or choose a saved movie.</li>
+            <li>Use <strong>Test connection</strong> to check that the movie can play.</li>
+            <li>Click <strong>Save</strong>.</li>
+            <li>Return to <strong>Player</strong>.</li>
+          </ol>
+          <p>The toolbar under the video skips through the movie, plays, pauses, captures, resyncs, and opens a text post. Each button shows its hotkey.</p>
+
+          <h2>Start together</h2>
+          <p>Movie Configuration can schedule a shared start time.</p>
+          <ol>
+            <li>Choose the date, hour, minute, and second.</li>
+            <li>Leave the time zone on your local zone, or pick another zone.</li>
+            <li>Click <strong>Arm schedule</strong>.</li>
+          </ol>
+          <p>The movie starts buffering immediately. At the chosen moment, playback starts. The countdown appears on the player. Keep this tab open until the movie starts.</p>
+          <p><strong>Disarm schedule</strong> cancels the countdown. <strong>Resync</strong> jumps to the place the schedule says the movie should be. Skew shows whether playback is ahead of or behind that timeline.</p>
+
+          <h2>Capture and post</h2>
+          <ul>
+            <li>Press <code>c</code> or <strong>Capture</strong> to take a screenshot. The movie keeps playing. Add text, then publish or abort.</li>
+            <li>Press <code>p</code> or <strong>Post</strong> to write a text-only post.</li>
+            <li>Screenshot height and JPEG quality are in <strong>User Configuration</strong>. Leave screenshot height blank to keep the original size.</li>
+          </ul>
+          <p>Posts can include default hashtags, visibility, a sensitive flag, and a content warning.</p>
+
+          <h2>Live pane</h2>
+          <p>The pane to the right of the video shows recent posts for the followed hashtag. The default is <code>monsterdon</code>. A leading <code>#</code> is optional.</p>
+          <p>If Mastodon is not configured, the pane asks you to add the server and token. Drag the divider to resize the two panes.</p>
+
+          <h2>Mastodon settings</h2>
+          <p>In <strong>User Configuration</strong>, save the Mastodon server and access token, then use <strong>Test connection</strong>. The token identifies the account.</p>
+          <p>To create a token on a normal Mastodon server, open the <strong>?</strong> beside <strong>Access token</strong> and follow the steps. Keep the token private.</p>
+
+          <h2>Share a movie setup</h2>
+          <p><strong>Share</strong> builds a <code>#monsterodeon</code> post that describes the current movie, including the start time and time zone. You can copy that text or post it to your own account.</p>
+          <p><strong>Emcees</strong> are Mastodon accounts whose recent posts you can scan. Click <strong>Poll Emcees</strong> to find <code>#monsterodeon</code> movie shares, select the ones you want, and click <strong>Import</strong>. A movie that already has the same name is left unchanged. An imported start time is converted to your local time zone, and the movie still starts at the same moment.</p>
+
+          <h2>Keys</h2>
+          <ul>
+            <li><code>c</code> capture a screenshot</li>
+            <li><code>p</code> text-only post</li>
+            <li><code>r</code> resync to the scheduled timeline</li>
+            <li>Space play or pause</li>
+            <li>Left / Right skip 5 seconds</li>
+            <li>Shift+Left / Shift+Right skip 1 minute</li>
+            <li><code>,</code> / <code>.</code> skip 1 second</li>
+            <li><code>[</code> / <code>]</code> skip 5 minutes</li>
+            <li>Escape close the open overlay, or leave fullscreen</li>
+          </ul>
+        </article>
+      </main>
+    </div>
+  </body>
+</html>

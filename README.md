@@ -9,32 +9,39 @@ npm install
 npm run dev
 ```
 
-Open `http://127.0.0.1:5173`.
+Open `http://127.0.0.1:5173`. User instructions are in `ABOUT.html`, which the About button opens.
+
+## Tests
+
+```bash
+npm test
+```
+
+The unit tests cover share-post formatting and parsing, and the rule that an imported movie never overwrites a saved movie with the same video name.
 
 ## Configuration
 
-The Configuration screen has two sections, each with its own Save and Test connection buttons.
+The Configuration screen has two sections, each with its own Save and Test connection buttons. Each field has a `?` icon. Hover that icon to read what the field does. Hover a configuration button to read what the button does.
 
 Movie Configuration:
 
 - Saved movie selector, including **New movie...**, plus Delete
 - Video name and URL
-- Start time, then arm or disarm the scheduled start
+- Start time as separate date, hour, minute, and second fields, plus a time zone. One button arms a disarmed movie and disarms an armed movie, and the configuration screen stays open.
 - Posting hashtags and the followed hashtag
 - Default visibility, sensitive flag, and content warning
 - Test connection checks that the movie URL is playable
-- Share opens a pre-formatted `#monsterodeon` post with `version: 1` and the movie settings. Post publishes that text to the user's own account.
+- Share opens a pre-formatted `#monsterodeon` post with `version: 1` and the movie settings, including the start time and time zone. Post publishes that text to the user's own account.
 
 User Configuration:
 
-- Mastodon server, username, and access token
+- Mastodon server and access token
 - Screenshot height and JPEG quality
-- Emcees: Mastodon accounts to poll for `#monsterodeon` movie shares. The `?` icon beside Emcees describes this on mouse-over.
+- Emcees: Mastodon accounts whose recent posts can be scanned for `#monsterodeon` movie shares.
 - Test connection checks that the access token can talk to the Mastodon server
+- Poll Emcees scans those recent posts and lists the movie configurations it finds. Select the ones to import, then click Import. A saved movie with the same video name is left unchanged. An imported start time is converted to this browser's time zone, and the movie still starts at the same moment the emcee chose.
 
-While the page is open, Monsterodeon occasionally checks the emcee accounts. A new share is imported as a movie configuration only when no saved movie already has that video name.
-
-The `?` button beside Access token explains how to create a token on a normal Mastodon server. Grant `read` and `write`. The token already identifies the account; username is only used to confirm that the token belongs to the expected user.
+The `?` button beside Access token explains how to create a token on a normal Mastodon server. Grant `read` and `write`. The token already identifies the account.
 
 The video host must send CORS headers. YouTube, Twitch, and Vimeo embeds cannot be captured.
 

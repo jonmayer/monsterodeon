@@ -18,13 +18,14 @@ export const DEFAULT_CONFIG = {
   screenshotHeight: "",
   jpegQuality: 0.85,
   mastodonServer: "",
-  username: "",
   accessToken: "",
   postHashtags: "#monsterdon",
   followedHashtag: "monsterdon",
   visibility: "public",
   sensitive: false,
   contentWarning: "",
+  startAt: "",
+  timeZone: "",
   emcees: "",
 };
 
@@ -36,6 +37,8 @@ export const MOVIE_FIELDS = [
   "visibility",
   "sensitive",
   "contentWarning",
+  "startAt",
+  "timeZone",
 ];
 
 export const NEW_MOVIE_VALUE = "";
@@ -93,6 +96,7 @@ export function loadAppState() {
     };
     delete config.movies;
     delete config.activeMovieId;
+    delete config.username;
     return { config, movies, activeMovieId };
   } catch {
     return { config: { ...DEFAULT_CONFIG }, movies: [], activeMovieId: null };
@@ -100,16 +104,15 @@ export function loadAppState() {
 }
 
 export function saveAppState({ config, movies, activeMovieId }) {
-  localStorage.setItem(
-    STORAGE_KEY,
-    JSON.stringify({
-      ...config,
-      captureKey: "c",
-      resyncKey: "r",
-      movies,
-      activeMovieId,
-    }),
-  );
+  const saved = {
+    ...config,
+    captureKey: "c",
+    resyncKey: "r",
+    movies,
+    activeMovieId,
+  };
+  delete saved.username;
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
 }
 
 export function findMovieByName(movies, name, exceptId = null) {
@@ -117,6 +120,17 @@ export function findMovieByName(movies, name, exceptId = null) {
   return movies.find(
     (movie) => movie.id !== exceptId && movieLabel(movie).toLowerCase() === wanted,
   );
+}
+
+/**
+ * A shared movie may be imported only when no saved movie already uses
+ * that video name. Matching ignores case and surrounding spaces.
+ * An existing movie is never overwritten.
+ */
+export function shouldImportSharedMovie(movies, movie) {
+  const name = String(movie?.videoName || "").trim();
+  if (!name) return false;
+  return !findMovieByName(movies, name);
 }
 
 export { movieLabel };

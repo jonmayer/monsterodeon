@@ -6,6 +6,8 @@
   can parse it. version lets a later release change the format.
 */
 
+import { formatZonedStart, parseSharedStart, parseStartAt } from "./time.js";
+
 export const SHARE_VERSION = 1;
 export const SHARE_HASHTAG = "monsterodeon";
 
@@ -18,6 +20,9 @@ const SHARE_KEYS = [
   "visibility",
   "sensitive",
   "contentWarning",
+  "startTime",
+  "timeZone",
+  "startAt",
 ];
 
 /** Build the pre-formatted post shown by the Share button. */
@@ -34,6 +39,16 @@ export function formatMovieShare(movie) {
     `sensitive: ${movie.sensitive ? "true" : "false"}`,
     `contentWarning: ${String(movie.contentWarning || "").trim()}`,
   ];
+
+  const startMs = parseStartAt(movie.startAt);
+  const timeZone = String(movie.timeZone || "").trim();
+  if (startMs !== null && timeZone) {
+    const local = formatZonedStart(startMs, timeZone);
+    lines.push(`startTime: ${local.date} ${local.time}`);
+    lines.push(`timeZone: ${timeZone}`);
+    lines.push(`startAt: ${new Date(startMs).toISOString()}`);
+  }
+
   return lines.join("\n");
 }
 
@@ -88,6 +103,7 @@ export function parseMovieShare(text) {
     visibility,
     sensitive: parseBoolean(fields.sensitive),
     contentWarning: fields.contentWarning || "",
+    ...parseSharedStart(fields),
   };
 }
 
