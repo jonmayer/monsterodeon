@@ -1,0 +1,173 @@
+/*
+  Live hashtag pane.
+
+  The first page is loaded over REST, then new posts arrive over the
+  streaming API. Scrolling down freezes the view so new posts do not yank
+  the reader back to the top.
+*/
+
+import DOMPurify from "dompurify";
+import { fetchTagTimeline, hasMastodonConfig, openHashtagStream, verifyConnection } from "./mastodon.js";
+import { normalizeHashtag } from "./config.js";
+
+const SANITIZE = {
+  ALLOWED_TAGS: ["p", "br", "a", "span"],
+  ALLOWED_ATTR: ["href", "class", "rel", "target"],
+};
+
+/** Keep Mastodon formatting, but drop scripts and unexpected markup. */
+function sanitizeStatusHtml(html) {
+  return DOMPurify.sanitize(html || "", SANITIZE);
+}
+
+function postTime(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "" : date.toLocaleString();
+}
+
+export class LiveFeed {
+  constructor({ listEl, statusEl, tagEl, jumpEl, scrollerEl }) {
+    this.listEl = listEl;
+    this.statusEl = statusEl;
+    this.tagEl = tagEl;
+    this.jumpEl = jumpEl;
+    this.scrollerEl = scrollerEl;
+    this.posts = new Map();
+    this.stream = null;
+    this.followLatest = true;
+    this.scrollerEl.addEventListener("scroll", () => this.onScroll());
+    this.jumpEl.addEventListener("click", () => this.jumpToLatest());
+  }
+
+  onScroll() {
+    this.followLatest = this.scrollerEl.scrollTop < 24;
+    this.jumpEl.classList.toggle("hidden", this.followLatest);
+  }
+
+  jumpToLatest() {
+    this.scrollerEl.scrollTop = 0;
+    this.followLatest = true;
+    this.jumpEl.classList.add("hidden");
+  }
+
+  async stop() {
+    if (this.stream) {
+      this.stream.subscription.unsubscribe();
+      this.stream.client.close();
+      this.stream = null;
+    }
+  }
+
+  /** Replace the current feed with posts for the configured hashtag. */
+  async start(config) {
+    await this.stop();
+    this.posts.clear();
+    this.listEl.innerHTML = "";
+    const tag = normalizeHashtag(config.followedHashtag);
+    this.tagEl.textContent = tag ? `#${tag}` : "#";
+
+    if (!hasMastodonConfig(config) || !tag) {
+      this.statusEl.textContent = "Configure Mastodon and a followed hashtag to load the live pane.";
+      return;
+    }
+
+    this.statusEl.textContent = `Loading #${tag}...`;
+    try {
+      const { instance } = await verifyConnection(config);
+      const statuses = await fetchTagTimeline(config, tag);
+      for (const status of statuses) {
+        this.upsert(status, false);
+      }
+      this.statusEl.textContent = statuses.length ? "" : `No recent posts for #${tag}.`;
+      this.stream = await this.openStream(config, tag, instance);
+      this.consume(this.stream.subscription);
+    } catch (error) {
+      this.statusEl.textContent = error.message || "Could not load the live pane.";
+    }
+  }
+
+  /** Try once, wait briefly, then try the socket one more time. */
+  async openStream(config, tag, instance) {
+    try {
+      return await openHashtagStream(config, tag, instance);
+    } catch (error) {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+      return openHashtagStream(config, tag, instance);
+    }
+  }
+
+  async consume(subscription) {
+    try {
+      for await (const event of subscription) {
+        if (event.event === "update") this.upsert(event.payload, true);
+        if (event.event === "status.update") this.upsert(event.payload, false);
+        if (event.event === "delete") this.remove(event.payload);
+      }
+    } catch {
+      this.statusEl.textContent = "Live stream disconnected.";
+    }
+  }
+
+  /**
+   * Insert or replace a post.
+   * isNew means a live stream update, which belongs at the top.
+   * The initial page is appended in the order Mastodon returns it.
+   */
+  upsert(status, isNew) {
+    const current = status.reblog || status;
+    this.posts.set(status.id, status);
+    const existing = this.listEl.querySelector(`[data-id="${status.id}"]`);
+    const node = this.render(status, current);
+    if (existing) {
+      existing.replaceWith(node);
+    } else if (isNew) {
+      this.listEl.prepend(node);
+    } else {
+      this.listEl.append(node);
+    }
+    if (this.followLatest) this.scrollerEl.scrollTop = 0;
+    if (this.statusEl.textContent.startsWith("No recent")) this.statusEl.textContent = "";
+  }
+
+  remove(id) {
+    this.posts.delete(id);
+    this.listEl.querySelector(`[data-id="${id}"]`)?.remove();
+  }
+
+  render(status, current) {
+    const article = document.createElement("article");
+    article.className = "feed-post";
+    article.dataset.id = status.id;
+    const account = current.account || {};
+    article.innerHTML = `
+      <header>
+        <span>${account.displayName || account.username || "unknown"} · @${account.acct || ""}</span>
+        <time>${postTime(current.createdAt)}</time>
+      </header>
+      <div class="content">${sanitizeStatusHtml(current.content)}</div>
+    `;
+    for (const media of current.mediaAttachments || []) {
+      const src = media.previewUrl || media.url;
+      if (!src) continue;
+      if (current.sensitive) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "reveal-btn";
+        button.textContent = "Show sensitive image";
+        button.addEventListener("click", () => {
+          const img = document.createElement("img");
+          img.src = src;
+          img.alt = media.description || "";
+          button.replaceWith(img);
+        });
+        article.append(button);
+      } else {
+        const img = document.createElement("img");
+        img.src = src;
+        img.alt = media.description || "";
+        article.append(img);
+      }
+    }
+    return article;
+  }
+}

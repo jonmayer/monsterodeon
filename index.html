@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Monsterodeon</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <!--
+      #shell is the fullscreen target. Everything that must remain visible
+      in fullscreen, including the compose overlay, lives inside it.
+    -->
+    <div id="shell">
+      <header class="topbar">
+        <div class="brand">
+          <strong>Monsterodeon</strong>
+          <span id="video-title">No video loaded</span>
+        </div>
+        <nav>
+          <a href="#/" id="nav-player">Player</a>
+          <a href="#/config" id="nav-config">Configuration</a>
+          <button type="button" id="fullscreen-btn">Fullscreen</button>
+        </nav>
+      </header>
+
+      <!-- Player: video on the left, live feed on the right, controls below. -->
+      <main id="player-view">
+        <section class="stage" id="stage">
+          <div class="video-pane" id="video-pane">
+            <!--
+              crossorigin="anonymous" is required so a canvas can read pixels.
+              Without CORS headers from the video host, capture fails.
+            -->
+            <video id="video" playsinline crossorigin="anonymous" preload="auto"></video>
+
+            <!-- Shown while waiting for a scheduled movie-sign time. -->
+            <div id="countdown-overlay" class="pane-overlay hidden">
+              <div class="countdown-label" id="countdown-label">countdown to movie sign</div>
+              <div class="countdown-time" id="countdown-time">00:00:00</div>
+              <div class="countdown-note" id="countdown-note"></div>
+            </div>
+
+            <!-- Shown only if the browser blocks play() at movie sign. -->
+            <div id="autoplay-overlay" class="pane-overlay hidden">
+              <p>The browser blocked automatic playback.</p>
+              <button type="button" id="click-to-start">Click to start</button>
+            </div>
+
+            <div id="video-error" class="pane-overlay hidden"></div>
+          </div>
+
+          <!-- Drag left or right to resize the two panes. Position is not saved. -->
+          <div class="divider" id="divider" title="Drag to resize"></div>
+
+          <aside class="feed-pane" id="feed-pane">
+            <div class="feed-header">
+              <strong>Live</strong>
+              <span id="feed-tag">#monsterdon</span>
+            </div>
+            <div id="feed-status" class="feed-status">Configure Mastodon to load the live pane.</div>
+            <button type="button" id="jump-latest" class="jump-latest hidden">Jump to latest</button>
+            <div id="feed-list" class="feed-list"></div>
+          </aside>
+        </section>
+
+        <!--
+          Toolbar buttons stay in place. Inactive ones gray out instead of
+          hiding or changing size, so play and pause never shift the layout.
+        -->
+        <section class="controls">
+          <div class="toolbar" role="toolbar" aria-label="Playback">
+            <button type="button" class="icon-btn" data-skip="-300" title="Back 5 minutes ([)" aria-label="Back 5 minutes, [">
+              <span class="toolbar-icon">&lt;&lt;&lt;</span>
+              <span class="toolbar-hotkey">[</span>
+            </button>
+            <button type="button" class="icon-btn" data-skip="-60" title="Back 1 minute (Shift+Left)" aria-label="Back 1 minute, Shift+Left">
+              <span class="toolbar-icon">&lt;&lt;</span>
+              <span class="toolbar-hotkey">⇧←</span>
+            </button>
+            <button type="button" class="icon-btn" data-skip="-5" title="Back 5 seconds (Left)" aria-label="Back 5 seconds, Left">
+              <span class="toolbar-icon">&lt;</span>
+              <span class="toolbar-hotkey">←</span>
+            </button>
+            <button type="button" class="icon-btn" data-skip="-1" title="Back 1 second (,)" aria-label="Back 1 second, comma">
+              <span class="toolbar-icon">&#8249;</span>
+              <span class="toolbar-hotkey">,</span>
+            </button>
+            <button type="button" class="icon-btn" id="play-btn" title="Play (Space)" aria-label="Play, Space">
+              <span class="toolbar-icon">&#9654;</span>
+              <span class="toolbar-hotkey">Space</span>
+            </button>
+            <button type="button" class="icon-btn" id="pause-btn" title="Pause (Space)" aria-label="Pause, Space">
+              <span class="toolbar-icon">&#10074;&#10074;</span>
+              <span class="toolbar-hotkey">Space</span>
+            </button>
+            <button type="button" class="icon-btn" data-skip="1" title="Forward 1 second (.)" aria-label="Forward 1 second, period">
+              <span class="toolbar-icon">&#8250;</span>
+              <span class="toolbar-hotkey">.</span>
+            </button>
+            <button type="button" class="icon-btn" data-skip="5" title="Forward 5 seconds (Right)" aria-label="Forward 5 seconds, Right">
+              <span class="toolbar-icon">&gt;</span>
+              <span class="toolbar-hotkey">→</span>
+            </button>
+            <button type="button" class="icon-btn" data-skip="60" title="Forward 1 minute (Shift+Right)" aria-label="Forward 1 minute, Shift+Right">
+              <span class="toolbar-icon">&gt;&gt;</span>
+              <span class="toolbar-hotkey">⇧→</span>
+            </button>
+            <button type="button" class="icon-btn" data-skip="300" title="Forward 5 minutes (])" aria-label="Forward 5 minutes, ]">
+              <span class="toolbar-icon">&gt;&gt;&gt;</span>
+              <span class="toolbar-hotkey">]</span>
+            </button>
+            <span class="toolbar-sep" aria-hidden="true"></span>
+            <button type="button" id="capture-btn" title="Capture screenshot (C)" aria-label="Capture screenshot, C">
+              <span class="toolbar-label">Capture</span>
+              <span class="toolbar-hotkey" id="capture-hotkey">C</span>
+            </button>
+            <button type="button" id="resync-btn" title="Resync to the scheduled timeline (R)" aria-label="Resync, R">
+              <span class="toolbar-label">Resync</span>
+              <span class="toolbar-hotkey" id="resync-hotkey">R</span>
+            </button>
+            <button type="button" id="post-btn" title="Text-only post (P)" aria-label="Text-only post, P">
+              <span class="toolbar-label">Post</span>
+              <span class="toolbar-hotkey">P</span>
+            </button>
+          </div>
+
+          <!--
+            Skew is current playback time minus the scheduled timeline.
+            Positive means ahead. Negative means behind.
+          -->
+          <div class="readout">
+            <span>Time <strong id="time-readout">00:00:00</strong></span>
+            <span>Duration <strong id="duration-readout">00:00:00</strong></span>
+            <span>Skew <strong id="skew-readout">unavailable</strong></span>
+            <span id="schedule-status">No schedule armed</span>
+          </div>
+        </section>
+      </main>
+
+      <!-- Configuration. Hidden until the URL hash is #/config. -->
+      <main id="config-view" class="hidden">
+        <div class="config-page">
+          <h1>Configuration</h1>
+
+          <!--
+            Start time is runtime state, not a saved setting.
+            Arming starts buffering and returns to the player so the countdown is visible.
+          -->
+          <form id="movie-config-form" class="config-form">
+            <h2>Movie Configuration</h2>
+            <div class="movie-picker">
+              <label>
+                Saved movie
+                <select id="movie-select"></select>
+              </label>
+              <button type="button" id="movie-delete">Delete</button>
+            </div>
+            <label>Video name <input name="videoName" type="text" /></label>
+            <label>Video URL <input name="videoUrl" type="url" placeholder="https://example.com/movie.mp4" /></label>
+            <label>
+              Start time
+              <input type="datetime-local" id="schedule-input" step="1" />
+            </label>
+            <div class="config-actions">
+              <button type="button" id="arm-btn">Arm schedule</button>
+              <button type="button" id="disarm-btn">Disarm</button>
+            </div>
+            <p id="config-schedule-status" class="config-status">No schedule armed</p>
+            <label>Posting hashtags <textarea name="postHashtags" rows="3" placeholder="#monsterdon"></textarea></label>
+            <label>Followed hashtag <input name="followedHashtag" type="text" /></label>
+            <label>
+              Default visibility
+              <select name="visibility">
+                <option value="public">Public</option>
+                <option value="unlisted">Unlisted</option>
+                <option value="private">Followers only</option>
+                <option value="direct">Direct</option>
+              </select>
+            </label>
+            <label class="checkbox"><input name="sensitive" type="checkbox" /> Mark posts as sensitive by default</label>
+            <label>Default content warning <input name="contentWarning" type="text" /></label>
+            <div class="config-actions">
+              <button type="submit">Save</button>
+              <button type="button" id="movie-test-connection">Test connection</button>
+              <button type="button" id="movie-share">Share</button>
+            </div>
+            <p id="movie-config-status" class="config-status"></p>
+          </form>
+
+          <form id="user-config-form" class="config-form">
+            <h2>User Configuration</h2>
+            <label>Mastodon server <input name="mastodonServer" type="url" placeholder="https://monsterdon.social" /></label>
+            <label>Username <input name="username" type="text" /></label>
+            <div class="token-field">
+              <div class="token-label-row">
+                <label for="access-token">Access token</label>
+                <button type="button" id="token-help-btn" class="help-btn" aria-haspopup="dialog" aria-controls="token-help" title="How to create an access token">?</button>
+              </div>
+              <input id="access-token" name="accessToken" type="password" autocomplete="off" />
+            </div>
+            <label>Screenshot height <input name="screenshotHeight" type="number" min="1" placeholder="Native height" /></label>
+            <label>JPEG quality <input name="jpegQuality" type="number" min="0.1" max="1" step="0.05" /></label>
+            <div class="token-field">
+              <div class="token-label-row">
+                <label for="emcees">Emcees</label>
+                <span class="help-tip">
+                  <button type="button" class="help-btn" aria-describedby="emcees-help" title="What Emcees do">?</button>
+                  <span id="emcees-help" class="help-tip-text" role="tooltip">Emcees are Mastodon accounts this page checks while it is open. If an emcee posts a #monsterodeon movie share, that movie is imported as a new configuration. A saved movie with the same video name is left unchanged.</span>
+                </span>
+              </div>
+              <textarea id="emcees" name="emcees" rows="3" placeholder="@host or @host@server, one per line"></textarea>
+            </div>
+            <div class="config-actions">
+              <button type="submit">Save</button>
+              <button type="button" id="user-test-connection">Test connection</button>
+            </div>
+            <p id="user-config-status" class="config-status"></p>
+          </form>
+        </div>
+      </main>
+
+      <!--
+        Help for creating a Mastodon access token. Lives inside #shell so it
+        stays visible in fullscreen.
+      -->
+      <div id="token-help" class="help-overlay hidden">
+        <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="token-help-title">
+          <h2 id="token-help-title">Create a Mastodon access token</h2>
+          <p>On a normal Mastodon server, create the token from your account preferences:</p>
+          <ol>
+            <li>Sign in to your Mastodon server in the browser.</li>
+            <li>Open <strong>Preferences</strong>.</li>
+            <li>Open <strong>Development</strong> in the preferences sidebar.</li>
+            <li>Click <strong>New application</strong>.</li>
+            <li>Enter an application name, such as Monsterodeon.</li>
+            <li>Enable the <strong>read</strong> and <strong>write</strong> scopes. The live pane needs read, and posting needs write.</li>
+            <li>Submit the form, then open the application you just created.</li>
+            <li>Copy <strong>Your access token</strong> and paste it into this page.</li>
+          </ol>
+          <p>Keep the token private. It can read and post as your account. After saving the server and token, use Test connection to confirm they work.</p>
+          <div class="config-actions">
+            <button type="button" id="token-help-close">Close</button>
+          </div>
+        </div>
+      </div>
+
+      <!--
+        Share shows a parseable movie-configuration post. It stays inside
+        #shell so it remains visible in fullscreen.
+      -->
+      <div id="share-overlay" class="help-overlay hidden">
+        <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="share-title">
+          <h2 id="share-title">Share movie configuration</h2>
+          <p>This post uses #monsterodeon and versioned key: value lines so another Monsterodeon page can import it.</p>
+          <textarea id="share-text" rows="12" readonly></textarea>
+          <p id="share-status" class="config-status"></p>
+          <div class="config-actions">
+            <button type="button" id="share-copy">Copy</button>
+            <button type="button" id="share-publish">Post</button>
+            <button type="button" id="share-close">Close</button>
+          </div>
+        </div>
+      </div>
+
+      <!--
+        Shared compose overlay for both screenshot posts (c) and text-only
+        posts (p). The image is hidden for text-only posts.
+      -->
+      <div id="compose-overlay" class="compose-overlay hidden">
+        <div class="compose-card">
+          <h2 id="compose-title">Compose</h2>
+          <img id="compose-image" class="compose-image hidden" alt="Captured screenshot" />
+          <label>Text <textarea id="compose-text" rows="5"></textarea></label>
+          <div class="compose-meta">
+            <span id="compose-count">0 / 500</span>
+          </div>
+          <label>
+            Visibility
+            <select id="compose-visibility">
+              <option value="public">Public</option>
+              <option value="unlisted">Unlisted</option>
+              <option value="private">Followers only</option>
+              <option value="direct">Direct</option>
+            </select>
+          </label>
+          <label class="checkbox"><input id="compose-sensitive" type="checkbox" /> Sensitive</label>
+          <label>Content warning <input id="compose-cw" type="text" /></label>
+          <p id="compose-status" class="compose-status"></p>
+          <div class="compose-actions">
+            <button type="button" id="compose-abort">Abort</button>
+            <button type="button" id="compose-publish">Publish</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/app.js"></script>
+  </body>
+</html>
