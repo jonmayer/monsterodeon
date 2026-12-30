@@ -58,3 +58,7 @@ The video host must send CORS headers. YouTube, Twitch, and Vimeo embeds cannot 
 - Escape abort the open overlay, or exit fullscreen
 
 The player toolbar uses `<<<`, `<<`, `<`, and `‹` to skip back, then play and pause, then the matching forward icons. Each button shows its hotkey under the icon. Inactive buttons gray out and keep their size.
+
+## License
+
+Monsterodeon is released under the BSD Zero Clause License (`0BSD`). See `LICENSE`.
