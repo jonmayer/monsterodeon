@@ -32,7 +32,12 @@ export function createClients(config) {
 export async function verifyConnection(config) {
   const { rest } = createClients(config);
   const account = await rest.v1.accounts.verifyCredentials();
-  const instance = await rest.v2.instance.fetch();
+  let instance;
+  try {
+    instance = await rest.v2.instance.fetch();
+  } catch {
+    instance = await rest.v1.instance.fetch();
+  }
   return { account, instance };
 }
 

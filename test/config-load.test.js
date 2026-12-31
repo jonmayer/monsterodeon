@@ -10,6 +10,7 @@ import {
   EXAMPLE_MOVIE_ID,
   EXAMPLE_MOVIE_NAME,
   EXAMPLE_MOVIE_URL,
+  clearAppState,
   loadAppState,
   saveAppState,
   STORAGE_KEY,
@@ -109,6 +110,16 @@ describe("loadAppState", () => {
     saveAppState({ ...first, setupComplete: true });
     const loaded = loadAppState();
     assert.equal(loaded.setupComplete, true);
+  });
+
+  it("returns to a first visit after saved settings are cleared", () => {
+    const first = loadAppState();
+    saveAppState({ ...first, setupComplete: true });
+    clearAppState();
+    const loaded = loadAppState();
+    assert.equal(loaded.seededExample, true);
+    assert.equal(loaded.setupComplete, false);
+    assert.equal(loaded.movies[0].id, EXAMPLE_MOVIE_ID);
   });
 
   it("restores emcee feed cursors and imported shares", () => {

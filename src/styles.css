@@ -695,6 +695,26 @@ button:disabled {
   width: min(640px, calc(100% - 2rem));
 }
 
+#setup-welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 0.7rem;
+  min-height: 16rem;
+}
+
+#setup-welcome .config-actions {
+  margin-top: auto;
+  padding-top: 3rem;
+}
+
+#setup-overlay .help-card a {
+  color: var(--accent);
+}
+
+#setup-software {
+  color: var(--text);
+}
+
 #share-overlay .help-card,
 #import-overlay .help-card {
   max-height: calc(100% - 2rem);

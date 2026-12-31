@@ -12,6 +12,8 @@ import {
   exampleMovie,
   addImportedMovie,
   findMovieByName,
+  clearAppState,
+  DEFAULT_CONFIG,
   loadAppState,
   movieHasNameAndUrl,
   shouldImportSharedMovie,
@@ -44,6 +46,7 @@ import {
   publishStatus,
   verifyConnection,
 } from "./mastodon.js";
+import { inspectInstance, tokenGuide } from "./instance.js";
 import {
   estimateJpegBytes,
   formatJpegShotSize,
@@ -156,17 +159,28 @@ const els = {
   setupOverlay: document.querySelector("#setup-overlay"),
   setupCard: document.querySelector("#setup-overlay .help-card"),
   setupWelcome: document.querySelector("#setup-welcome"),
-  setupMastodon: document.querySelector("#setup-mastodon"),
+  setupInstance: document.querySelector("#setup-instance"),
+  setupTokenStep: document.querySelector("#setup-token-step"),
   setupEmcees: document.querySelector("#setup-emcees"),
   setupSkip: document.querySelector("#setup-skip"),
   setupStart: document.querySelector("#setup-start"),
+  setupInstanceForm: document.querySelector("#setup-instance-form"),
   setupServer: document.querySelector("#setup-server"),
+  setupInstanceStatus: document.querySelector("#setup-instance-status"),
+  setupInstanceNext: document.querySelector("#setup-instance-next"),
+  setupSoftware: document.querySelector("#setup-software"),
+  setupTokenIntro: document.querySelector("#setup-token-intro"),
+  setupTokenSteps: document.querySelector("#setup-token-steps"),
+  setupTokenLink: document.querySelector("#setup-token-link"),
+  setupTokenForm: document.querySelector("#setup-token-form"),
   setupToken: document.querySelector("#setup-token"),
-  setupMastodonStatus: document.querySelector("#setup-mastodon-status"),
-  setupMastodonNext: document.querySelector("#setup-mastodon-next"),
+  setupTokenStatus: document.querySelector("#setup-token-status"),
+  setupTokenBack: document.querySelector("#setup-token-back"),
+  setupTokenNext: document.querySelector("#setup-token-next"),
+  setupEmceesForm: document.querySelector("#setup-emcees-form"),
   setupEmceesText: document.querySelector("#setup-emcees-text"),
   setupEmceesBack: document.querySelector("#setup-emcees-back"),
-  setupFinish: document.querySelector("#setup-finish"),
+  setupEmceesNext: document.querySelector("#setup-emcees-next"),
   composeOverlay: document.querySelector("#compose-overlay"),
   composeTitle: document.querySelector("#compose-title"),
   composeImage: document.querySelector("#compose-image"),
@@ -180,10 +194,31 @@ const els = {
   composePublish: document.querySelector("#compose-publish"),
 };
 
-const loaded = loadAppState();
+/** Clear saved settings and reload as a first visit at #/. */
+function resetToNewUser() {
+  clearAppState();
+  history.replaceState(null, "", `${location.pathname}${location.search}#/`);
+  location.reload();
+}
+
+const resetting = location.hash === "#/reset";
+if (resetting) resetToNewUser();
+
+const loaded = resetting
+  ? {
+    config: { ...DEFAULT_CONFIG },
+    movies: [],
+    activeMovieId: null,
+    armedMovieIds: [],
+    emceePoll: null,
+    tagsSanitized: false,
+    seededExample: false,
+    setupComplete: true,
+  }
+  : loadAppState();
 // Keep stored movies legal after dropping characters that tags cannot contain.
 // The first visit also stores the Big Buck Bunny example movie.
-if (loaded.tagsSanitized || loaded.seededExample) saveAppState(loaded);
+if (!resetting && (loaded.tagsSanitized || loaded.seededExample)) saveAppState(loaded);
 
 const state = {
   config: loaded.config,
@@ -210,15 +245,12 @@ const state = {
   emceeCandidates: [],
   setupComplete: loaded.setupComplete !== false,
   setupChecking: false,
+  setupInstance: null,
 };
 
 /* ------------------------------------------------------------------
    Views and configuration form
    ------------------------------------------------------------------ */
-
-function resetRoute() {
-  return location.hash === "#/reset";
-}
 
 function showView() {
   const configRoute = location.hash.startsWith("#/config");
@@ -227,7 +259,6 @@ function showView() {
   if (!configRoute && helpOpen()) closeTokenHelp();
   if (!configRoute && deleteAllOpen()) closeDeleteAll();
   if (!configRoute && importOpen()) closeImport();
-  if (resetRoute()) openSetup();
 }
 
 function setSectionStatus(statusEl, message, kind = "") {
@@ -749,16 +780,20 @@ function setupOpen() {
 
 function showSetupStep(step) {
   els.setupWelcome.classList.toggle("hidden", step !== "welcome");
-  els.setupMastodon.classList.toggle("hidden", step !== "mastodon");
+  els.setupInstance.classList.toggle("hidden", step !== "instance");
+  els.setupTokenStep.classList.toggle("hidden", step !== "token");
   els.setupEmcees.classList.toggle("hidden", step !== "emcees");
-  const titleId = step === "mastodon"
-    ? "setup-mastodon-title"
-    : step === "emcees"
-      ? "setup-emcees-title"
-      : "setup-title";
+  const titleId = step === "instance"
+    ? "setup-instance-title"
+    : step === "token"
+      ? "setup-token-title"
+      : step === "emcees"
+        ? "setup-emcees-title"
+        : "setup-title";
   els.setupCard.setAttribute("aria-labelledby", titleId);
   if (step === "welcome") els.setupSkip.focus();
-  else if (step === "mastodon") els.setupServer.focus();
+  else if (step === "instance") els.setupServer.focus();
+  else if (step === "token") els.setupToken.focus();
   else els.setupEmceesText.focus();
 }
 
@@ -766,7 +801,9 @@ function openSetup() {
   els.setupServer.value = state.config.mastodonServer || "";
   els.setupToken.value = state.config.accessToken || "";
   els.setupEmceesText.value = state.config.emcees || "";
-  setSectionStatus(els.setupMastodonStatus, "");
+  state.setupInstance = null;
+  setSectionStatus(els.setupInstanceStatus, "");
+  setSectionStatus(els.setupTokenStatus, "");
   els.setupOverlay.classList.remove("hidden");
   showSetupStep("welcome");
 }
@@ -779,52 +816,109 @@ function finishSetup() {
   state.setupComplete = true;
   persistState();
   closeSetup();
-  if (resetRoute()) location.hash = "#/";
 }
 
 async function skipSetup() {
-  finishSetup();
+  state.setupComplete = true;
+  persistState();
+  closeSetup();
+  if (location.hash !== "#/config") location.hash = "#/config";
+  else showView();
 }
 
 function startSetupWizard() {
-  showSetupStep("mastodon");
+  showSetupStep("instance");
 }
 
-function backToSetupMastodon() {
-  showSetupStep("mastodon");
+function renderSetupTokenStep(info) {
+  const guide = tokenGuide(info.software, info.origin);
+  const version = info.version ? ` ${info.version}` : "";
+  els.setupSoftware.textContent = `This instance is running ${info.softwareName}${version}.`;
+  els.setupTokenIntro.textContent = guide.intro;
+  els.setupTokenSteps.replaceChildren();
+  for (const step of guide.steps) {
+    const item = document.createElement("li");
+    item.textContent = step;
+    els.setupTokenSteps.append(item);
+  }
+  els.setupTokenLink.href = guide.href;
+  els.setupTokenLink.textContent = guide.linkLabel;
 }
 
-/** Test the wizard token. Stay on this step if the server rejects it. */
-async function advanceSetupMastodon() {
+/** Check that the instance is reachable. Stay here if it is not. */
+async function advanceSetupInstance(event) {
+  event.preventDefault();
   if (state.setupChecking) return;
-  const mastodonServer = els.setupServer.value.trim();
+  state.setupChecking = true;
+  els.setupInstanceNext.disabled = true;
+  setSectionStatus(els.setupInstanceStatus, "Checking the Mastodon instance...");
+  try {
+    const info = await inspectInstance(els.setupServer.value);
+    if (state.config.mastodonServer && state.config.mastodonServer !== info.origin) {
+      els.setupToken.value = "";
+    }
+    els.setupServer.value = info.origin;
+    els.userConfigForm.elements.mastodonServer.value = info.origin;
+    state.config = readConfigSection(els.userConfigForm);
+    persistState();
+    state.setupInstance = info;
+    renderSetupTokenStep(info);
+    setSectionStatus(els.setupInstanceStatus, "");
+    setSectionStatus(els.setupTokenStatus, "");
+    showSetupStep("token");
+  } catch (error) {
+    setSectionStatus(
+      els.setupInstanceStatus,
+      error.message || "That Mastodon instance could not be reached.",
+      "err",
+    );
+  } finally {
+    state.setupChecking = false;
+    els.setupInstanceNext.disabled = false;
+  }
+}
+
+function backToSetupInstance() {
+  showSetupStep("instance");
+}
+
+/** Test the wizard token. Stay on this step if the instance rejects it. */
+async function advanceSetupToken(event) {
+  event.preventDefault();
+  if (state.setupChecking) return;
+  const mastodonServer = state.setupInstance?.origin || els.setupServer.value.trim();
   const accessToken = els.setupToken.value.trim();
-  if (!mastodonServer || !accessToken) {
-    setSectionStatus(els.setupMastodonStatus, "Enter a Mastodon server and an access token.", "err");
+  if (!accessToken) {
+    setSectionStatus(els.setupTokenStatus, "Enter an access token.", "err");
     return;
   }
   state.setupChecking = true;
-  els.setupMastodonNext.disabled = true;
-  setSectionStatus(els.setupMastodonStatus, "Checking the access token...");
+  els.setupTokenNext.disabled = true;
+  setSectionStatus(els.setupTokenStatus, "Checking the access token...");
   try {
     const { account } = await verifyConnection({ mastodonServer, accessToken });
     els.userConfigForm.elements.mastodonServer.value = mastodonServer;
     els.userConfigForm.elements.accessToken.value = accessToken;
     state.config = readConfigSection(els.userConfigForm);
     persistState();
-    setSectionStatus(els.setupMastodonStatus, `Connected as @${account.acct}`, "ok");
+    setSectionStatus(els.setupTokenStatus, `Connected as @${account.acct}`, "ok");
     await state.feed.start(state.config);
     await refreshInstanceLimits();
     showSetupStep("emcees");
   } catch (error) {
-    setSectionStatus(els.setupMastodonStatus, error.message || "Connection failed.", "err");
+    setSectionStatus(els.setupTokenStatus, error.message || "Connection failed.", "err");
   } finally {
     state.setupChecking = false;
-    els.setupMastodonNext.disabled = false;
+    els.setupTokenNext.disabled = false;
   }
 }
 
-async function finishSetupWizard() {
+function backToSetupToken() {
+  showSetupStep("token");
+}
+
+async function finishSetupWizard(event) {
+  event.preventDefault();
   els.userConfigForm.elements.emcees.value = els.setupEmceesText.value;
   state.config = readConfigSection(els.userConfigForm);
   finishSetup();
@@ -1735,9 +1829,11 @@ els.emceeOverlay.addEventListener("click", (event) => {
 
 els.setupSkip.addEventListener("click", skipSetup);
 els.setupStart.addEventListener("click", startSetupWizard);
-els.setupMastodonNext.addEventListener("click", advanceSetupMastodon);
-els.setupEmceesBack.addEventListener("click", backToSetupMastodon);
-els.setupFinish.addEventListener("click", finishSetupWizard);
+els.setupInstanceForm.addEventListener("submit", advanceSetupInstance);
+els.setupTokenBack.addEventListener("click", backToSetupInstance);
+els.setupTokenForm.addEventListener("submit", advanceSetupToken);
+els.setupEmceesBack.addEventListener("click", backToSetupToken);
+els.setupEmceesForm.addEventListener("submit", finishSetupWizard);
 
 els.userTestConnection.addEventListener("click", async () => {
   const draft = readConfigSection(els.userConfigForm);
@@ -1780,14 +1876,22 @@ function bindHelpTips() {
   window.addEventListener("resize", replaceOpenTip);
 }
 
-window.addEventListener("hashchange", showView);
-bindDivider();
-bindHotkeys();
-fillTimeZoneSelect();
-fillAllConfigForms();
-updateScheduleButton();
-showView();
-if (!state.setupComplete) openSetup();
-els.videoPane.tabIndex = -1;
-initPlayer().then(() => restoreArmedSchedule());
-setInterval(updateReadout, 250);
+window.addEventListener("hashchange", () => {
+  if (location.hash === "#/reset") {
+    resetToNewUser();
+    return;
+  }
+  showView();
+});
+if (!resetting) {
+  bindDivider();
+  bindHotkeys();
+  fillTimeZoneSelect();
+  fillAllConfigForms();
+  updateScheduleButton();
+  showView();
+  if (!state.setupComplete) openSetup();
+  els.videoPane.tabIndex = -1;
+  initPlayer().then(() => restoreArmedSchedule());
+  setInterval(updateReadout, 250);
+}

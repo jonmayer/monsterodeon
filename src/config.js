@@ -170,6 +170,11 @@ export function loadAppState() {
   }
 }
 
+/** Drop saved settings so the next load is a first visit. */
+export function clearAppState() {
+  localStorage.removeItem(STORAGE_KEY);
+}
+
 export function saveAppState({ config, movies, activeMovieId, armedMovieIds, emceePoll, setupComplete = true }) {
   const saved = {
     ...config,
