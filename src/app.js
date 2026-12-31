@@ -153,6 +153,20 @@ const els = {
   tokenHelpBtn: document.querySelector("#token-help-btn"),
   tokenHelp: document.querySelector("#token-help"),
   tokenHelpClose: document.querySelector("#token-help-close"),
+  setupOverlay: document.querySelector("#setup-overlay"),
+  setupCard: document.querySelector("#setup-overlay .help-card"),
+  setupWelcome: document.querySelector("#setup-welcome"),
+  setupMastodon: document.querySelector("#setup-mastodon"),
+  setupEmcees: document.querySelector("#setup-emcees"),
+  setupSkip: document.querySelector("#setup-skip"),
+  setupStart: document.querySelector("#setup-start"),
+  setupServer: document.querySelector("#setup-server"),
+  setupToken: document.querySelector("#setup-token"),
+  setupMastodonStatus: document.querySelector("#setup-mastodon-status"),
+  setupMastodonNext: document.querySelector("#setup-mastodon-next"),
+  setupEmceesText: document.querySelector("#setup-emcees-text"),
+  setupEmceesBack: document.querySelector("#setup-emcees-back"),
+  setupFinish: document.querySelector("#setup-finish"),
   composeOverlay: document.querySelector("#compose-overlay"),
   composeTitle: document.querySelector("#compose-title"),
   composeImage: document.querySelector("#compose-image"),
@@ -194,11 +208,17 @@ const state = {
   shareIdempotencyKey: null,
   pollingEmcees: false,
   emceeCandidates: [],
+  setupComplete: loaded.setupComplete !== false,
+  setupChecking: false,
 };
 
 /* ------------------------------------------------------------------
    Views and configuration form
    ------------------------------------------------------------------ */
+
+function resetRoute() {
+  return location.hash === "#/reset";
+}
 
 function showView() {
   const configRoute = location.hash.startsWith("#/config");
@@ -207,6 +227,7 @@ function showView() {
   if (!configRoute && helpOpen()) closeTokenHelp();
   if (!configRoute && deleteAllOpen()) closeDeleteAll();
   if (!configRoute && importOpen()) closeImport();
+  if (resetRoute()) openSetup();
 }
 
 function setSectionStatus(statusEl, message, kind = "") {
@@ -720,6 +741,94 @@ function emceeOpen() {
 
 function deleteAllOpen() {
   return !els.deleteAllOverlay.classList.contains("hidden");
+}
+
+function setupOpen() {
+  return !els.setupOverlay.classList.contains("hidden");
+}
+
+function showSetupStep(step) {
+  els.setupWelcome.classList.toggle("hidden", step !== "welcome");
+  els.setupMastodon.classList.toggle("hidden", step !== "mastodon");
+  els.setupEmcees.classList.toggle("hidden", step !== "emcees");
+  const titleId = step === "mastodon"
+    ? "setup-mastodon-title"
+    : step === "emcees"
+      ? "setup-emcees-title"
+      : "setup-title";
+  els.setupCard.setAttribute("aria-labelledby", titleId);
+  if (step === "welcome") els.setupSkip.focus();
+  else if (step === "mastodon") els.setupServer.focus();
+  else els.setupEmceesText.focus();
+}
+
+function openSetup() {
+  els.setupServer.value = state.config.mastodonServer || "";
+  els.setupToken.value = state.config.accessToken || "";
+  els.setupEmceesText.value = state.config.emcees || "";
+  setSectionStatus(els.setupMastodonStatus, "");
+  els.setupOverlay.classList.remove("hidden");
+  showSetupStep("welcome");
+}
+
+function closeSetup() {
+  els.setupOverlay.classList.add("hidden");
+}
+
+function finishSetup() {
+  state.setupComplete = true;
+  persistState();
+  closeSetup();
+  if (resetRoute()) location.hash = "#/";
+}
+
+async function skipSetup() {
+  finishSetup();
+}
+
+function startSetupWizard() {
+  showSetupStep("mastodon");
+}
+
+function backToSetupMastodon() {
+  showSetupStep("mastodon");
+}
+
+/** Test the wizard token. Stay on this step if the server rejects it. */
+async function advanceSetupMastodon() {
+  if (state.setupChecking) return;
+  const mastodonServer = els.setupServer.value.trim();
+  const accessToken = els.setupToken.value.trim();
+  if (!mastodonServer || !accessToken) {
+    setSectionStatus(els.setupMastodonStatus, "Enter a Mastodon server and an access token.", "err");
+    return;
+  }
+  state.setupChecking = true;
+  els.setupMastodonNext.disabled = true;
+  setSectionStatus(els.setupMastodonStatus, "Checking the access token...");
+  try {
+    const { account } = await verifyConnection({ mastodonServer, accessToken });
+    els.userConfigForm.elements.mastodonServer.value = mastodonServer;
+    els.userConfigForm.elements.accessToken.value = accessToken;
+    state.config = readConfigSection(els.userConfigForm);
+    persistState();
+    setSectionStatus(els.setupMastodonStatus, `Connected as @${account.acct}`, "ok");
+    await state.feed.start(state.config);
+    await refreshInstanceLimits();
+    showSetupStep("emcees");
+  } catch (error) {
+    setSectionStatus(els.setupMastodonStatus, error.message || "Connection failed.", "err");
+  } finally {
+    state.setupChecking = false;
+    els.setupMastodonNext.disabled = false;
+  }
+}
+
+async function finishSetupWizard() {
+  els.userConfigForm.elements.emcees.value = els.setupEmceesText.value;
+  state.config = readConfigSection(els.userConfigForm);
+  finishSetup();
+  await initPlayer();
 }
 
 function openDeleteAll() {
@@ -1307,7 +1416,7 @@ function bindHotkeys() {
       closeDeleteAll();
       return;
     }
-    if (helpOpen() || shareOpen() || importOpen() || emceeOpen() || deleteAllOpen()) return;
+    if (helpOpen() || shareOpen() || importOpen() || emceeOpen() || deleteAllOpen() || setupOpen()) return;
     if (isTypingTarget(event.target)) {
       if (event.key === "Escape" && overlayOpen()) {
         event.preventDefault();
@@ -1624,6 +1733,12 @@ els.emceeOverlay.addEventListener("click", (event) => {
   if (event.target === els.emceeOverlay) closeEmceePoll();
 });
 
+els.setupSkip.addEventListener("click", skipSetup);
+els.setupStart.addEventListener("click", startSetupWizard);
+els.setupMastodonNext.addEventListener("click", advanceSetupMastodon);
+els.setupEmceesBack.addEventListener("click", backToSetupMastodon);
+els.setupFinish.addEventListener("click", finishSetupWizard);
+
 els.userTestConnection.addEventListener("click", async () => {
   const draft = readConfigSection(els.userConfigForm);
   try {
@@ -1672,6 +1787,7 @@ fillTimeZoneSelect();
 fillAllConfigForms();
 updateScheduleButton();
 showView();
+if (!state.setupComplete) openSetup();
 els.videoPane.tabIndex = -1;
 initPlayer().then(() => restoreArmedSchedule());
 setInterval(updateReadout, 250);

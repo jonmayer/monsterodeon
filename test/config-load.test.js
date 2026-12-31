@@ -54,6 +54,7 @@ describe("loadAppState", () => {
     assert.equal(loaded.movies[0].followedHashtag, EXAMPLE_MOVIE_HASHTAG);
     assert.equal(loaded.config.videoName, "");
     assert.equal(loaded.config.videoUrl, "");
+    assert.equal(loaded.setupComplete, false);
   });
 
   it("keeps New movie selected after the first visit is saved", () => {
@@ -64,6 +65,7 @@ describe("loadAppState", () => {
     assert.equal(loaded.activeMovieId, null);
     assert.equal(loaded.movies[0].videoName, EXAMPLE_MOVIE_NAME);
     assert.equal(JSON.parse(localStorage.getItem(STORAGE_KEY)).activeMovieId, null);
+    assert.equal(loaded.setupComplete, false);
   });
 
   it("does not add Big Buck Bunny to an existing saved movie list", () => {
@@ -82,6 +84,7 @@ describe("loadAppState", () => {
     assert.equal(loaded.movies.length, 1);
     assert.equal(loaded.movies[0].videoName, "Night Feature");
     assert.equal(loaded.activeMovieId, "night");
+    assert.equal(loaded.setupComplete, true);
   });
 
   it("restores armed movie ids that still exist", () => {
@@ -99,6 +102,13 @@ describe("loadAppState", () => {
     });
     const loaded = loadAppState();
     assert.deepEqual(loaded.armedMovieIds, ["night"]);
+  });
+
+  it("remembers that setup is finished", () => {
+    const first = loadAppState();
+    saveAppState({ ...first, setupComplete: true });
+    const loaded = loadAppState();
+    assert.equal(loaded.setupComplete, true);
   });
 
   it("restores emcee feed cursors and imported shares", () => {

@@ -127,6 +127,7 @@
             <span>Duration <strong id="duration-readout">00:00:00</strong></span>
             <span>Skew <strong id="skew-readout">unavailable</strong></span>
             <span id="schedule-status">No schedule armed</span>
+            <span class="player-version">v. %APP_VERSION%</span>
           </div>
         </section>
       </main>
@@ -363,6 +364,63 @@
           </form>
         </div>
       </main>
+
+      <!--
+        First visit asks whether to open the app or walk through setup.
+        The wizard covers Mastodon credentials and emcees.
+      -->
+      <div id="setup-overlay" class="help-overlay hidden">
+        <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="setup-title">
+          <div id="setup-welcome">
+            <h2 id="setup-title">Welcome to Monsterodeon</h2>
+            <p>You can open the app now, or walk through a short setup for Mastodon and emcees.</p>
+            <div class="config-actions">
+              <button type="button" id="setup-skip">Go to the app</button>
+              <button type="button" id="setup-start">Setup wizard</button>
+            </div>
+          </div>
+
+          <div id="setup-mastodon" class="hidden">
+            <h2 id="setup-mastodon-title">Mastodon</h2>
+            <p>Monsterodeon uses your Mastodon account to follow the live hashtag and to post screenshots. Enter the server and an access token.</p>
+            <p>On a normal Mastodon server, create the token from your account preferences:</p>
+            <ol>
+              <li>Sign in to your Mastodon server in the browser.</li>
+              <li>Open <strong>Preferences</strong>.</li>
+              <li>Open <strong>Development</strong> in the preferences sidebar.</li>
+              <li>Click <strong>New application</strong>.</li>
+              <li>If the form asks for a Redirect URI, leave the default <code>urn:ietf:wg:oauth:2.0:oob</code>. Monsterodeon does not use it.</li>
+              <li>Enter an application name, such as Monsterodeon.</li>
+              <li>Enable the <strong>read</strong> and <strong>write</strong> scopes. The live pane needs read, and posting needs write.</li>
+              <li>Submit the form, then open the application you just created.</li>
+              <li>Copy <strong>Your access token</strong> and paste it below.</li>
+            </ol>
+            <p>Keep the token private. It can read and post as your account.</p>
+            <label class="share-field">Mastodon server
+              <input id="setup-server" type="url" placeholder="https://monsterdon.social" />
+            </label>
+            <label class="share-field">Access token
+              <input id="setup-token" type="password" autocomplete="off" />
+            </label>
+            <p id="setup-mastodon-status" class="config-status"></p>
+            <div class="config-actions">
+              <button type="button" id="setup-mastodon-next">Next</button>
+            </div>
+          </div>
+
+          <div id="setup-emcees" class="hidden">
+            <h2 id="setup-emcees-title">Emcees</h2>
+            <p>An emcee is a Mastodon account that posts movie configurations for other people to import. List the emcees you want to follow. Poll Emcees scans those accounts for recent <code>#monsterodeon</code> shares, and you choose which movies to add.</p>
+            <label class="share-field">Emcees
+              <textarea id="setup-emcees-text" rows="4" placeholder="@host or @host@server, one per line"></textarea>
+            </label>
+            <div class="config-actions">
+              <button type="button" id="setup-emcees-back">Back</button>
+              <button type="button" id="setup-finish">Finish</button>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <!--
         Help for creating a Mastodon access token. Lives inside #shell so it

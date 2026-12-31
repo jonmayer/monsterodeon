@@ -3,6 +3,14 @@
 All notable changes to Monsterodeon are recorded here.
 This project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.1] - 2026-12-30
+
+### Added
+
+- Optional first-visit setup for the Mastodon server, access token, and emcees.
+  The token is tested before the wizard continues.
+- The player status line shows the app version.
+
 ## [0.1.0] - 2026-12-30
 
 First numbered release.

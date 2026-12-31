@@ -1,6 +1,6 @@
 # Monsterodeon
 
-Version 0.1.0.
+Version 0.1.1.
 
 Monsterodeon is a local browser app for participating in Monsterdon.
 The name is a portmanteau of "Monsterdon" and "Odeon."

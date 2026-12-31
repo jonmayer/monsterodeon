@@ -80,6 +80,7 @@ function firstRunState() {
     emceePoll: emptyEmceePoll(),
     tagsSanitized: false,
     seededExample: true,
+    setupComplete: false,
   };
 }
 
@@ -151,7 +152,10 @@ export function loadAppState() {
     delete config.armedMovieIds;
     const emceePoll = normalizeEmceePoll(saved.emceePoll);
     delete config.emceePoll;
-    return { config, movies, activeMovieId, armedMovieIds, emceePoll, tagsSanitized, seededExample: false };
+    // Missing setupComplete means an existing save from before the wizard.
+    const setupComplete = saved.setupComplete !== false;
+    delete config.setupComplete;
+    return { config, movies, activeMovieId, armedMovieIds, emceePoll, tagsSanitized, seededExample: false, setupComplete };
   } catch {
     return {
       config: { ...DEFAULT_CONFIG },
@@ -161,11 +165,12 @@ export function loadAppState() {
       emceePoll: emptyEmceePoll(),
       tagsSanitized: false,
       seededExample: false,
+      setupComplete: true,
     };
   }
 }
 
-export function saveAppState({ config, movies, activeMovieId, armedMovieIds, emceePoll }) {
+export function saveAppState({ config, movies, activeMovieId, armedMovieIds, emceePoll, setupComplete = true }) {
   const saved = {
     ...config,
     captureKey: "c",
@@ -178,6 +183,7 @@ export function saveAppState({ config, movies, activeMovieId, armedMovieIds, emc
     activeMovieId,
     armedMovieIds: [...(armedMovieIds || [])],
     emceePoll: normalizeEmceePoll(emceePoll),
+    setupComplete: setupComplete !== false,
   };
   saved.postHashtags = sanitizePostHashtags(saved.postHashtags);
   saved.followedHashtag = sanitizeFollowedHashtag(saved.followedHashtag);

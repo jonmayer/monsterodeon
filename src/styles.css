@@ -148,6 +148,16 @@ button:disabled {
 .topbar nav {
   display: flex;
   gap: 0.5rem;
+  align-items: center;
+}
+
+.player-version {
+  margin-left: auto;
+  font-size: 0.62rem;
+  line-height: 1;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+  white-space: nowrap;
 }
 
 /* ------------------------------------------------------------------
@@ -351,6 +361,7 @@ button:disabled {
 
 .readout {
   gap: 1.2rem;
+  width: 100%;
 }
 
 /* ------------------------------------------------------------------
@@ -669,6 +680,8 @@ button:disabled {
 }
 
 .help-card input[type="text"],
+.help-card input[type="url"],
+.help-card input[type="password"],
 .help-card textarea {
   background: var(--bg-input);
   border: 1px solid var(--line);
@@ -676,6 +689,10 @@ button:disabled {
   padding: 0.45rem 0.55rem;
   resize: vertical;
   white-space: pre-wrap;
+}
+
+#setup-overlay .help-card {
+  width: min(640px, calc(100% - 2rem));
 }
 
 #share-overlay .help-card,
