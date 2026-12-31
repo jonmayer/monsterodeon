@@ -37,6 +37,7 @@ describe("formatMovieShare", () => {
     const text = formatMovieShare(movie);
 
     assert.equal(formatMovieShareWarning(movie), "#monsterodeon configuration for \"Flower\"");
+    assert.match(text, /^#monsterodeon$/m);
     assert.match(text, /^version: 1$/m);
     assert.match(text, /^videoName: Flower$/m);
     assert.match(text, /^videoUrl: https:\/\/interactive-examples\.mdn\.mozilla\.net\/media\/cc0-videos\/flower\.mp4$/m);
@@ -57,7 +58,7 @@ describe("formatMovieShare", () => {
     assert.match(text, /^followedHashtag: Monsterdon$/m);
   });
 
-  it("strips # from every body value so the share body is not tagged", () => {
+  it("puts #monsterodeon in the body and strips # from every field value", () => {
     const text = formatMovieShare({
       ...movie,
       videoName: "Flower #Night",
@@ -65,11 +66,12 @@ describe("formatMovieShare", () => {
       followedHashtag: "#Monsterdon",
       contentWarning: "#spoilers ahead",
     });
+    assert.match(text, /^#monsterodeon$/m);
     assert.match(text, /^videoName: Flower Night$/m);
     assert.match(text, /^postHashtags: monsterdon, Other$/m);
     assert.match(text, /^followedHashtag: Monsterdon$/m);
     assert.match(text, /^contentWarning: spoilers ahead$/m);
-    assert.equal(text.includes("#"), false);
+    assert.equal(text.split("#").length - 1, 1);
   });
 });
 
@@ -145,6 +147,33 @@ Sensitive: yes
   it("parses a body that starts at the version line", () => {
     const parsed = parseMovieShare("version: 1\nvideoName: Flower\n");
     assert.equal(parsed.videoName, "Flower");
+  });
+
+  it("parses a share whose body starts with #monsterodeon", () => {
+    const parsed = parseMovieShare(formatMovieShare(movie));
+    assert.equal(parsed.videoName, "Flower");
+    assert.equal(parsed.videoUrl, movie.videoUrl);
+  });
+
+  it("parses copied title and body text", () => {
+    const copied = `${formatMovieShareWarning(movie)}\n\n${formatMovieShare(movie)}`;
+    const parsed = parseMovieShare(copied);
+    assert.equal(parsed.videoName, "Flower");
+    assert.equal(parsed.videoUrl, movie.videoUrl);
+  });
+
+  it("parses Mastodon HTML that turns #monsterodeon into a hashtag link", () => {
+    const html = [
+      "<p>",
+      '<a href="https://mstdn.social/tags/monsterodeon" class="mention hashtag" rel="tag">#<span>monsterodeon</span></a><br />',
+      "version: 1<br />",
+      "videoName: Flower<br />",
+      `videoUrl: ${movie.videoUrl}`,
+      "</p>",
+    ].join("");
+    const parsed = parseImportedShareText(html);
+    assert.equal(parsed.videoName, "Flower");
+    assert.equal(parsed.videoUrl, movie.videoUrl);
   });
 
   it("puts # back on hashtag fields when a share is parsed", () => {

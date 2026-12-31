@@ -1,9 +1,10 @@
 /*
   Movie-configuration share posts.
 
-  A share is a normal Mastodon post tagged #monsterodeon. The body is a
-  short list of "key: value" lines so a person can read it and the app
-  can parse it. version lets a later release change the format.
+  A share is a normal Mastodon post tagged #monsterodeon. The body starts
+  with that hashtag so Mastodon tags the post, then a short list of
+  "key: value" lines so a person can read it and the app can parse it.
+  version lets a later release change the format.
 */
 
 import { sanitizeFollowedHashtag, sanitizePostHashtags } from "./config.js";
@@ -62,6 +63,7 @@ function restoreHashtagList(value) {
 /** Build the key-value body shown by the Share button. */
 export function formatMovieShare(movie) {
   const lines = [
+    `#${SHARE_HASHTAG}`,
     `version: ${SHARE_VERSION}`,
     `videoName: ${stripShareHashes(movie.videoName)}`,
     `videoUrl: ${stripShareHashes(String(movie.videoUrl || "").trim())}`,

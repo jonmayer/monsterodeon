@@ -127,6 +127,7 @@ button:disabled {
 }
 
 .brand span,
+.app-version,
 .feed-header span,
 .readout,
 .config-status,
