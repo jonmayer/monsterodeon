@@ -11,6 +11,12 @@ npm run dev
 
 Open `http://127.0.0.1:5173`. User instructions are in `ABOUT.html`, which the About button opens.
 
+## GitHub Pages
+
+Pushes to `main` build the app with Vite and publish `dist/` to GitHub Pages at `https://jonmayer.github.io/monsterodeon/`.
+
+The first publish needs GitHub Pages turned on once: in the repository, open **Settings → Pages**, and set **Source** to **GitHub Actions**. After that, each push to `main` deploys the site.
+
 ## Tests
 
 ```bash
