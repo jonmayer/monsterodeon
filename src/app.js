@@ -23,6 +23,19 @@ import {
 } from "./config.js";
 import { LiveFeed } from "./feed.js";
 import {
+  compareStatusIds,
+  EMCEE_POLL_MAX_POSTS,
+  EMCEE_POLL_PAGE_SIZE,
+  hasImportedShare,
+  normalizeEmceeKey,
+  remainingHistoryPosts,
+  remainingPollPosts,
+  rememberImportedShare,
+  removePendingShare,
+  updateEmceeCursor,
+  upsertPendingShare,
+} from "./emcee-poll.js";
+import {
   fetchAccountStatuses,
   hasMastodonConfig,
   lookupAccount,
@@ -162,7 +175,8 @@ const state = {
   }),
   scheduleAt: null, // wall-clock movie sign, in milliseconds
   scheduleTimer: null,
-  armedMovieIds: new Set(), // movies whose schedule stays armed while another movie is selected
+  armedMovieIds: new Set(loaded.armedMovieIds || []), // movies whose schedule stays armed while another movie is selected
+  emceePoll: loaded.emceePoll,
   compose: null, // open screenshot or text post, if any
   maxChars: 500,
   publishing: false,
@@ -517,6 +531,7 @@ function stopLiveSchedule() {
 
 function disarmSchedule() {
   if (state.activeMovieId) state.armedMovieIds.delete(state.activeMovieId);
+  persistState();
   stopLiveSchedule();
 }
 
@@ -547,6 +562,7 @@ async function restoreArmedSchedule() {
   const startMs = parseStartAt(state.config.startAt);
   if (startMs === null) {
     state.armedMovieIds.delete(state.activeMovieId);
+    persistState();
     return;
   }
   if (startMs > Date.now()) {
@@ -632,7 +648,17 @@ async function armSchedule() {
     return;
   }
   state.scheduleAt = startMs;
-  if (state.activeMovieId) state.armedMovieIds.add(state.activeMovieId);
+  if (state.activeMovieId) {
+    state.armedMovieIds.add(state.activeMovieId);
+    const movie = state.movies.find((item) => item.id === state.activeMovieId);
+    if (movie) {
+      movie.startAt = schedule.startAt;
+      movie.timeZone = schedule.timeZone;
+    }
+    state.config.startAt = schedule.startAt;
+    state.config.timeZone = schedule.timeZone;
+  }
+  persistState();
   els.video.pause();
   els.video.currentTime = 0;
   await loadCurrentVideo();
@@ -804,7 +830,85 @@ function renderEmceeCandidates(candidates) {
 }
 
 /**
- * Scan each emcee's recent posts for #monsterodeon movie shares.
+ * Walk one emcee's #monsterodeon posts.
+ * New polls start at the newest post and stop at the saved newest id.
+ * If older history is unfinished, the walk continues from the saved oldest id.
+ * One emcee never fetches more than 400 posts in a poll, and never more than
+ * 400 older posts in total.
+ */
+async function collectEmceeShareStatuses(config, accountId, cursor) {
+  const statuses = [];
+  let historyComplete = Boolean(cursor?.historyComplete);
+  let fetchedCount = Math.max(0, Number(cursor?.fetchedCount) || 0);
+  let fetchedThisPoll = 0;
+
+  const walkOlder = async (startMaxId, stopAtId, { countHistory } = {}) => {
+    let maxId = startMaxId;
+    while (remainingPollPosts(fetchedThisPoll) > 0) {
+      const historyBudget = countHistory ? remainingHistoryPosts({ fetchedCount, historyComplete }) : EMCEE_POLL_MAX_POSTS;
+      const limit = Math.min(
+        EMCEE_POLL_PAGE_SIZE,
+        remainingPollPosts(fetchedThisPoll),
+        historyBudget,
+      );
+      if (limit <= 0) {
+        if (countHistory && remainingHistoryPosts({ fetchedCount, historyComplete }) <= 0) {
+          historyComplete = true;
+        }
+        return !stopAtId;
+      }
+      const page = await fetchAccountStatuses(config, accountId, {
+        tagged: SHARE_HASHTAG,
+        maxId,
+        limit,
+      });
+      const batch = page.slice(0, limit);
+      fetchedThisPoll += batch.length;
+      if (countHistory) fetchedCount += batch.length;
+      if (!batch.length) {
+        if (!stopAtId) historyComplete = true;
+        return true;
+      }
+      for (const status of batch) {
+        if (stopAtId && compareStatusIds(status.id, stopAtId) <= 0) {
+          return true;
+        }
+        statuses.push(status);
+      }
+      maxId = batch[batch.length - 1].id;
+      if (page.length < limit) {
+        if (!stopAtId) historyComplete = true;
+        return true;
+      }
+    }
+    if (countHistory && fetchedCount >= EMCEE_POLL_MAX_POSTS) historyComplete = true;
+    return false;
+  };
+
+  if (cursor?.newestId) {
+    const reachedKnown = await walkOlder(undefined, cursor.newestId);
+    if (!reachedKnown) {
+      return {
+        statuses,
+        historyComplete: cursor.historyComplete,
+        fetchedCount: cursor.fetchedCount,
+        newestComplete: false,
+      };
+    }
+    if (!historyComplete && cursor.oldestId && remainingHistoryPosts({ fetchedCount, historyComplete }) > 0) {
+      historyComplete = false;
+      await walkOlder(cursor.oldestId, undefined, { countHistory: true });
+    }
+  } else {
+    await walkOlder(undefined, undefined, { countHistory: true });
+  }
+
+  if (fetchedCount >= EMCEE_POLL_MAX_POSTS) historyComplete = true;
+  return { statuses, historyComplete, fetchedCount, newestComplete: true };
+}
+
+/**
+ * Scan each emcee's #monsterodeon posts for movie shares.
  * The popup lists what was found so the user can choose what to import.
  */
 async function pollEmcees() {
@@ -828,30 +932,45 @@ async function pollEmcees() {
   state.pollingEmcees = true;
   els.emceePollStatus.textContent = "Scanning emcee feeds...";
   els.pollEmceesBtn.disabled = true;
-  const candidates = [];
-  const seenNames = new Set();
   try {
     for (const acct of emcees) {
       const account = await lookupAccount(draft, acct);
-      const statuses = await fetchAccountStatuses(draft, account.id);
+      const key = normalizeEmceeKey(account.acct || acct);
+      const cursor = state.emceePoll.cursors[key] || {};
+      const { statuses, historyComplete, fetchedCount, newestComplete } = await collectEmceeShareStatuses(draft, account.id, cursor);
       for (const status of statuses) {
         const source = status.reblog || status;
         if (!statusHasShareTag(source)) continue;
         const movie = parseMovieShare(truncateSharePost(htmlToPlainText(source.content)));
         if (!movie) continue;
-        const nameKey = movie.videoName.trim().toLowerCase();
-        if (seenNames.has(nameKey)) continue;
-        seenNames.add(nameKey);
-        candidates.push({
+        const alreadyImported = hasImportedShare(state.emceePoll.importedShares, {
+          statusId: source.id,
+          videoName: movie.videoName,
+        });
+        if (alreadyImported && shouldImportSharedMovie(state.movies, movie)) continue;
+        state.emceePoll.pendingShares = upsertPendingShare(state.emceePoll.pendingShares, {
           movie,
+          statusId: String(source.id || ""),
           sourceLabel: formatShareSourceLabel(
             source.account,
             status.reblog ? account : null,
           ),
-          canImport: shouldImportSharedMovie(state.movies, movie),
+        });
+      }
+      if (newestComplete) {
+        state.emceePoll.cursors[key] = updateEmceeCursor(cursor, statuses, { historyComplete, fetchedCount });
+      } else {
+        state.emceePoll.cursors[key] = updateEmceeCursor(cursor, [], {
+          historyComplete: cursor.historyComplete,
+          fetchedCount: cursor.fetchedCount,
         });
       }
     }
+    persistState();
+    const candidates = state.emceePoll.pendingShares.map((candidate) => ({
+      ...candidate,
+      canImport: shouldImportSharedMovie(state.movies, candidate.movie),
+    }));
     renderEmceeCandidates(candidates);
     els.emceePollStatus.textContent = candidates.length
       ? "Select the movie configurations to import."
@@ -872,6 +991,14 @@ async function importSelectedEmceeMovies() {
     const saved = candidate ? importSharedMovie(candidate.movie) : null;
     if (!saved) continue;
     imported += 1;
+    state.emceePoll.importedShares = rememberImportedShare(state.emceePoll.importedShares, {
+      statusId: candidate.statusId,
+      videoName: candidate.movie.videoName,
+    });
+    state.emceePoll.pendingShares = removePendingShare(state.emceePoll.pendingShares, {
+      statusId: candidate.statusId,
+      videoName: candidate.movie.videoName,
+    });
   }
   if (imported) {
     persistState();
@@ -1438,5 +1565,5 @@ fillAllConfigForms();
 updateScheduleButton();
 showView();
 els.videoPane.tabIndex = -1;
-initPlayer();
+initPlayer().then(() => restoreArmedSchedule());
 setInterval(updateReadout, 250);

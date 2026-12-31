@@ -1,6 +1,6 @@
 # Monsterodeon
 
-Monsterodeon is a local browser app for watching a CORS-enabled video, following a live Mastodon hashtag, capturing screenshots, and posting to Mastodon.
+Monsterodeon is a local browser app for watching a CORS-enabled video, following a live Mastodon hashtag, capturing screenshots, and posting to Mastodon. One advantage of this client is that it helps the user post appropriately small screenshots and avoids wasting server storage and bandwidth.
 
 ## Run
 
@@ -33,7 +33,7 @@ Movie Configuration:
 
 - Saved movie selector, including **New movie...**, plus Delete. The first visit saves **Big Buck Bunny** as an example movie and leaves **New movie...** selected. That example uses `#monsterodeon_testing` for posting and following. **Delete All** asks for confirmation, then removes every saved movie, adds Big Buck Bunny back, and selects **New movie...**.
 - Video name and URL
-- Start time as a date field and one time field, plus a time zone. The time field accepts am/pm times such as `9:00pm` and `9pm`, and 24-hour times such as `2100` and `21:00`. Movies start on a minute boundary. One button arms a disarmed movie and disarms an armed movie, and the configuration screen stays open. Choosing another saved movie keeps the previous movie armed, and selecting it again restores that armed schedule.
+- Start time as a date field and one time field, plus a time zone. The time field accepts am/pm times such as `9:00pm` and `9pm`, and 24-hour times such as `2100` and `21:00`. Movies start on a minute boundary. One button arms a disarmed movie and disarms an armed movie, and the configuration screen stays open. Choosing another saved movie keeps the previous movie armed, and selecting it again or reloading the page restores that armed schedule.
 - Posting hashtags and the followed hashtag. Tag names may contain only letters, numbers, and underscores. When a tags box is finished, other characters are removed.
 - Default visibility, sensitive flag, and content warning
 - Test connection checks that the movie URL is playable
@@ -42,16 +42,18 @@ Movie Configuration:
 User Configuration:
 
 - Mastodon server and access token
-- Screenshot size and JPEG quality. Screenshot size is big (up to 1080 pixels wide), regular (up to 640 pixels wide), or small (up to 566 pixels wide). The default is regular. A narrower frame stays at its native size. The quality label shows an approximate JPEG size for the current screenshot size.
+- Screenshot size and JPEG quality. Screenshot size is big (up to 1080 pixels wide), regular (up to 640 pixels wide), or small (up to 566 pixels wide). The default is regular. A narrower frame stays at its native size. The quality label shows an approximate JPEG size for the current screenshot size. These limits keep each posted screenshot small enough for the conversation and spare the Mastodon server extra storage and bandwidth.
 - Emcees: Mastodon accounts whose recent posts can be scanned for `#monsterodeon` movie shares.
 - Test connection checks that the access token can talk to the Mastodon server
-- Poll Emcees scans those recent posts, including boosts, and lists the movie configurations it finds. Each entry shows the original author, video URL, start time, hashtags, visibility, sensitive flag, and content warning. Select the ones to import, then click Import. A saved movie with the same video name is left unchanged. Import saves the movie and leaves the current movie selected. An imported start time is converted to this browser's time zone, and the movie still starts at the same moment the emcee chose once the user arms it.
+- Poll Emcees asks each emcee feed for `#monsterodeon` posts, including boosts, and pages past the latest posts so older shares can be found. One poll fetches at most 400 posts from any single emcee, and older history for that emcee also stops at 400 posts. Each entry shows the original author, video URL, start time, hashtags, visibility, sensitive flag, and content warning. Select the ones to import, then click Import. A saved movie with the same video name is left unchanged. A movie that was already imported is not offered again, even after it is deleted. Import saves the movie and leaves the current movie selected. An imported start time is converted to this browser's time zone, and the movie still starts at the same moment the emcee chose once the user arms it.
 
 The live pane follows the configured hashtag. If that stream disconnects, **Reconnect** loads recent posts and opens the stream again.
 
 The `?` button beside Access token explains how to create a token on a normal Mastodon server. Grant `read` and `write`. The token already identifies the account.
 
 The video host must send CORS headers. YouTube, Twitch, and Vimeo embeds cannot be captured.
+
+The built pages send a Content Security Policy that allows scripts only from this app. Video, Mastodon, and image hosts stay open because those URLs are chosen by the user. The local dev server leaves that policy off so Vite can reload the page.
 
 ## Keys
 

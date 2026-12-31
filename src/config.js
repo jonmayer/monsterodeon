@@ -5,6 +5,8 @@
   The access token is only sent to the Mastodon server the user configures.
 */
 
+import { emptyEmceePoll, normalizeEmceePoll } from "./emcee-poll.js";
+
 export const SAMPLE_VIDEO_URL =
   "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
 export const SAMPLE_VIDEO_NAME = "MDN sample flower";
@@ -74,6 +76,8 @@ function firstRunState() {
     config: { ...DEFAULT_CONFIG },
     movies: [exampleMovie()],
     activeMovieId: null,
+    armedMovieIds: [],
+    emceePoll: emptyEmceePoll(),
     tagsSanitized: false,
     seededExample: true,
   };
@@ -140,13 +144,28 @@ export function loadAppState() {
     delete config.screenshotSizeNames;
     config.postHashtags = sanitizePostHashtags(config.postHashtags);
     config.followedHashtag = sanitizeFollowedHashtag(config.followedHashtag);
-    return { config, movies, activeMovieId, tagsSanitized, seededExample: false };
+    const movieIds = new Set(movies.map((movie) => movie.id));
+    const armedMovieIds = Array.isArray(saved.armedMovieIds)
+      ? saved.armedMovieIds.filter((id) => movieIds.has(id))
+      : [];
+    delete config.armedMovieIds;
+    const emceePoll = normalizeEmceePoll(saved.emceePoll);
+    delete config.emceePoll;
+    return { config, movies, activeMovieId, armedMovieIds, emceePoll, tagsSanitized, seededExample: false };
   } catch {
-    return { config: { ...DEFAULT_CONFIG }, movies: [], activeMovieId: null, tagsSanitized: false, seededExample: false };
+    return {
+      config: { ...DEFAULT_CONFIG },
+      movies: [],
+      activeMovieId: null,
+      armedMovieIds: [],
+      emceePoll: emptyEmceePoll(),
+      tagsSanitized: false,
+      seededExample: false,
+    };
   }
 }
 
-export function saveAppState({ config, movies, activeMovieId }) {
+export function saveAppState({ config, movies, activeMovieId, armedMovieIds, emceePoll }) {
   const saved = {
     ...config,
     captureKey: "c",
@@ -157,6 +176,8 @@ export function saveAppState({ config, movies, activeMovieId }) {
       followedHashtag: sanitizeFollowedHashtag(movie.followedHashtag),
     })),
     activeMovieId,
+    armedMovieIds: [...(armedMovieIds || [])],
+    emceePoll: normalizeEmceePoll(emceePoll),
   };
   saved.postHashtags = sanitizePostHashtags(saved.postHashtags);
   saved.followedHashtag = sanitizeFollowedHashtag(saved.followedHashtag);

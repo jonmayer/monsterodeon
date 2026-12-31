@@ -42,12 +42,25 @@ export async function lookupAccount(config, acct) {
   return rest.v1.accounts.lookup({ acct: String(acct || "").replace(/^@/, "") });
 }
 
-/** Load a recent page of an account's posts, including boosts. */
-export async function fetchAccountStatuses(config, accountId) {
+/**
+ * Load one page of an account's posts, including boosts.
+ * tagged asks Mastodon for one hashtag, so older matching posts can be
+ * reached with maxId instead of stopping at the latest untagged page.
+ * Callers still cap how many posts one emcee poll may fetch.
+ */
+export async function fetchAccountStatuses(config, accountId, {
+  tagged,
+  maxId,
+  sinceId,
+  limit = 40,
+} = {}) {
   const { rest } = createClients(config);
   return rest.v1.accounts.$select(accountId).statuses.list({
-    limit: 20,
+    limit,
     excludeReplies: true,
+    tagged,
+    maxId,
+    sinceId,
   });
 }
 

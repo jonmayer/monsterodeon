@@ -83,4 +83,44 @@ describe("loadAppState", () => {
     assert.equal(loaded.movies[0].videoName, "Night Feature");
     assert.equal(loaded.activeMovieId, "night");
   });
+
+  it("restores armed movie ids that still exist", () => {
+    saveAppState({
+      config: { videoName: "Night Feature", videoUrl: "https://example.test/night.mp4" },
+      movies: [{
+        id: "night",
+        videoName: "Night Feature",
+        videoUrl: "https://example.test/night.mp4",
+        postHashtags: "#monsterdon",
+        followedHashtag: "monsterdon",
+      }],
+      activeMovieId: "night",
+      armedMovieIds: ["night", "missing"],
+    });
+    const loaded = loadAppState();
+    assert.deepEqual(loaded.armedMovieIds, ["night"]);
+  });
+
+  it("restores emcee feed cursors and imported shares", () => {
+    saveAppState({
+      config: { videoName: "Night Feature", videoUrl: "https://example.test/night.mp4" },
+      movies: [],
+      activeMovieId: null,
+      emceePoll: {
+        cursors: { Host: { newestId: "30", oldestId: "12", historyComplete: true, fetchedCount: 80 } },
+        importedShares: [{ statusId: "10", videoName: "Night Feature" }],
+        pendingShares: [],
+      },
+    });
+    const loaded = loadAppState();
+    assert.deepEqual(loaded.emceePoll.cursors.host, {
+      newestId: "30",
+      oldestId: "12",
+      historyComplete: true,
+      fetchedCount: 80,
+    });
+    assert.deepEqual(loaded.emceePoll.importedShares, [
+      { statusId: "10", videoName: "night feature" },
+    ]);
+  });
 });

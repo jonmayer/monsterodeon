@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src https: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <title>Monsterodeon</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
@@ -147,7 +148,7 @@
                   <label for="movie-select">Saved movie</label>
                   <span class="help-tip">
                     <button type="button" class="help-btn" aria-label="Help for saved movie" aria-describedby="help-saved-movie">?</button>
-                    <span id="help-saved-movie" class="help-tip-text" role="tooltip">Choose a saved movie to restore its settings. An armed movie stays armed while another movie is selected, and it comes back armed when you choose it again. New movie starts a blank configuration without deleting the movies already saved. The first visit saves Big Buck Bunny as an example movie, with posting and following hashtags #monsterodeon_testing. Delete All removes every saved movie after a confirmation, then adds Big Buck Bunny back.</span>
+                    <span id="help-saved-movie" class="help-tip-text" role="tooltip">Choose a saved movie to restore its settings. An armed movie stays armed while another movie is selected, and it comes back armed when you choose it again or reload the page. New movie starts a blank configuration without deleting the movies already saved. The first visit saves Big Buck Bunny as an example movie, with posting and following hashtags #monsterodeon_testing. Delete All removes every saved movie after a confirmation, then adds Big Buck Bunny back.</span>
                   </span>
                 </div>
                 <select id="movie-select"></select>
@@ -204,7 +205,7 @@
             <div class="config-actions">
               <span class="help-tip">
                 <button type="button" id="schedule-btn" aria-describedby="help-schedule">Arm schedule</button>
-                <span id="help-schedule" class="help-tip-text" role="tooltip">Arm schedule starts the countdown and begins buffering. Disarm schedule cancels that countdown. Choosing another saved movie keeps this movie armed, and selecting it again restores the armed schedule. The configuration screen stays open.</span>
+                <span id="help-schedule" class="help-tip-text" role="tooltip">Arm schedule starts the countdown and begins buffering. Disarm schedule cancels that countdown. Choosing another saved movie keeps this movie armed, and selecting it again or reloading the page restores the armed schedule. The configuration screen stays open.</span>
               </span>
               <p id="config-schedule-status" class="config-status">No schedule armed</p>
             </div>
@@ -335,7 +336,7 @@
                 <label for="emcees">Emcees</label>
                 <span class="help-tip">
                   <button type="button" class="help-btn" aria-label="Help for emcees" aria-describedby="emcees-help">?</button>
-                  <span id="emcees-help" class="help-tip-text" role="tooltip">Emcees are Mastodon accounts whose recent posts Poll Emcees scans for #monsterodeon movie shares. You choose which found movies to import. A saved movie with the same video name is left unchanged. Import saves the movie and leaves it unarmed.</span>
+                  <span id="emcees-help" class="help-tip-text" role="tooltip">Emcees are Mastodon accounts whose #monsterodeon posts Poll Emcees scans for movie shares. You choose which found movies to import. A saved movie with the same video name is left unchanged. A movie that was already imported is not offered again, even after it is deleted. Import saves the movie and leaves it unarmed.</span>
                 </span>
               </div>
               <textarea id="emcees" name="emcees" rows="3" placeholder="@host or @host@server, one per line"></textarea>
@@ -351,7 +352,7 @@
               </span>
               <span class="help-tip">
                 <button type="button" id="poll-emcees" aria-describedby="help-poll-emcees">Poll Emcees</button>
-                <span id="help-poll-emcees" class="help-tip-text" role="tooltip">Scan recent posts from each emcee for #monsterodeon movie shares, including shares the emcee boosted. The list shows the original author and the imported URL, start time, hashtags, visibility, sensitive flag, and content warning. Choose which movies to import. Import saves them and leaves the current movie selected.</span>
+                <span id="help-poll-emcees" class="help-tip-text" role="tooltip">Scan each emcee for #monsterodeon movie shares, including older posts and shares the emcee boosted. One poll fetches at most 400 posts from any single emcee, and older history for that emcee also stops at 400 posts. The list shows the original author and the imported URL, start time, hashtags, visibility, sensitive flag, and content warning. Choose which movies to import. A movie that was already imported is not offered again, even after it is deleted. Import saves them and leaves the current movie selected.</span>
               </span>
             </div>
             <p id="user-config-status" class="config-status"></p>

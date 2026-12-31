@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' https: data:; media-src https: blob:; connect-src 'self' https: wss:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'" />
     <title>About Monsterodeon</title>
     <link rel="stylesheet" href="/src/styles.css" />
   </head>
@@ -22,6 +23,7 @@
         <article class="about-page">
           <h1>About Monsterodeon</h1>
           <p>Monsterodeon is a browser page for watching a movie together. It plays a video, follows a live Mastodon hashtag, and lets you capture screenshots and post them without leaving the page.</p>
+          <p>One advantage of this client is that it helps you post appropriately small screenshots and avoids wasting server storage and bandwidth.</p>
           <p>The page runs locally in your browser. Settings stay in this browser. Nothing is sent to a Monsterodeon server.</p>
 
           <h2>What you need</h2>
@@ -50,13 +52,13 @@
             <li>Click <strong>Arm schedule</strong>.</li>
           </ol>
           <p>The movie starts buffering immediately. At the chosen moment, playback starts. The countdown appears on the player. Keep this tab open until the movie starts. Importing a shared movie saves its start time and leaves that movie unarmed until you select it.</p>
-          <p><strong>Disarm schedule</strong> cancels the countdown. Choosing another saved movie leaves this movie armed. Selecting it again restores the armed schedule. <strong>Resync</strong> jumps to the place the schedule says the movie should be. Skew shows whether playback is ahead of or behind that timeline.</p>
+          <p><strong>Disarm schedule</strong> cancels the countdown. Choosing another saved movie leaves this movie armed. Selecting it again or reloading the page restores the armed schedule. <strong>Resync</strong> jumps to the place the schedule says the movie should be. Skew shows whether playback is ahead of or behind that timeline.</p>
 
           <h2>Capture and post</h2>
           <ul>
             <li>Press <code>c</code> or <strong>Capture</strong> to take a screenshot. The movie keeps playing. Add text, then publish or abort.</li>
             <li>Press <code>p</code> or <strong>Post</strong> to write a text-only post.</li>
-            <li>Screenshot size and JPEG quality are in <strong>User Configuration</strong>. Size is big, regular, or small. Regular is the default. A screenshot is scaled down to that width and is never scaled up. The quality label shows an approximate JPEG size.</li>
+            <li>Screenshot size and JPEG quality are in <strong>User Configuration</strong>. Size is big, regular, or small. Regular is the default. A screenshot is scaled down to that width and is never scaled up. The quality label shows an approximate JPEG size. These limits keep each posted screenshot small enough for the conversation and spare the Mastodon server extra storage and bandwidth.</li>
           </ul>
           <p>Posts can include default hashtags, visibility, a sensitive flag, and a content warning. Tag names may contain only letters, numbers, and underscores. When you finish editing a tags box, other characters are removed.</p>
 
@@ -70,7 +72,7 @@
 
           <h2>Share a movie setup</h2>
           <p><strong>Share</strong> builds a post whose title is <code>#monsterodeon configuration for</code> the movie name in quotes. The body lists the movie settings, including the start time and time zone. <code>#</code> is removed from every body value. You can edit the title and the body, then copy or post them. Another Monsterodeon page imports the body from the <code>version:</code> line onward and puts <code>#</code> back on the hashtag fields.</p>
-          <p><strong>Emcees</strong> are Mastodon accounts whose recent posts you can scan. Click <strong>Poll Emcees</strong> to find <code>#monsterodeon</code> movie shares, including shares the emcee boosted. The list shows the original author, video URL, start time, hashtags, visibility, sensitive flag, and content warning. Select the ones you want, and click <strong>Import</strong>. A movie that already has the same name is left unchanged. The current movie stays selected. An imported video URL must be https and must not point at a private host. An imported start time is converted to your local time zone, and the movie still starts at the same moment once you arm it.</p>
+          <p><strong>Emcees</strong> are Mastodon accounts whose recent posts you can scan. Click <strong>Poll Emcees</strong> to find <code>#monsterodeon</code> movie shares, including older posts and shares the emcee boosted. One poll fetches at most 400 posts from any single emcee, and older history for that emcee also stops at 400 posts. The list shows the original author, video URL, start time, hashtags, visibility, sensitive flag, and content warning. Select the ones you want, and click <strong>Import</strong>. A movie that already has the same name is left unchanged. A movie that was already imported is not offered again, even after it is deleted. The current movie stays selected. An imported video URL must be https and must not point at a private host. An imported start time is converted to your local time zone, and the movie still starts at the same moment once you arm it.</p>
 
           <h2>Keys</h2>
           <ul>
