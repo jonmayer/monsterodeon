@@ -10,8 +10,10 @@ import {
   appendHashtags,
   blankMovie,
   exampleMovie,
+  addImportedMovie,
   findMovieByName,
   loadAppState,
+  movieHasNameAndUrl,
   shouldImportSharedMovie,
   movieFromConfig,
   movieLabel,
@@ -55,6 +57,8 @@ import {
   formatShareSourceLabel,
   htmlToPlainText,
   parseEmceeList,
+  importedMovieHostIsPublic,
+  parseImportedShareText,
   parseMovieShare,
   SHARE_HASHTAG,
   truncateSharePost,
@@ -124,6 +128,13 @@ const els = {
   jpegQualityValue: document.querySelector("#jpeg-quality-value"),
   movieTestConnection: document.querySelector("#movie-test-connection"),
   movieShare: document.querySelector("#movie-share"),
+  movieImport: document.querySelector("#movie-import"),
+  importOverlay: document.querySelector("#import-overlay"),
+  importText: document.querySelector("#import-text"),
+  importDetails: document.querySelector("#import-details"),
+  importStatus: document.querySelector("#import-status"),
+  importConfirm: document.querySelector("#import-confirm"),
+  importClose: document.querySelector("#import-close"),
   userTestConnection: document.querySelector("#user-test-connection"),
   pollEmceesBtn: document.querySelector("#poll-emcees"),
   emceeOverlay: document.querySelector("#emcee-overlay"),
@@ -195,6 +206,7 @@ function showView() {
   els.configView.classList.toggle("hidden", !configRoute);
   if (!configRoute && helpOpen()) closeTokenHelp();
   if (!configRoute && deleteAllOpen()) closeDeleteAll();
+  if (!configRoute && importOpen()) closeImport();
 }
 
 function setSectionStatus(statusEl, message, kind = "") {
@@ -698,6 +710,10 @@ function shareOpen() {
   return !els.shareOverlay.classList.contains("hidden");
 }
 
+function importOpen() {
+  return !els.importOverlay.classList.contains("hidden");
+}
+
 function emceeOpen() {
   return !els.emceeOverlay.classList.contains("hidden");
 }
@@ -731,10 +747,25 @@ async function deleteAllMovies() {
   await initPlayer();
 }
 
+function missingMovieFieldsMessage(draft, action) {
+  const missingName = !String(draft.videoName || "").trim();
+  const missingUrl = !String(draft.videoUrl || "").trim();
+  if (missingName && missingUrl) return `Enter a video name and a video URL before ${action}.`;
+  if (missingName) return `Enter a video name before ${action}.`;
+  if (missingUrl) return `Enter a video URL before ${action}.`;
+  return "";
+}
+
+function shareBodyReady(text) {
+  const movie = parseMovieShare(text);
+  return Boolean(movie && movieHasNameAndUrl(movie));
+}
+
 function openShare() {
   const draft = readConfigSection(els.movieConfigForm);
-  if (!draft.videoName.trim()) {
-    setSectionStatus(els.movieConfigStatus, "Enter a video name before sharing.", "err");
+  const missing = missingMovieFieldsMessage(draft, "sharing");
+  if (missing) {
+    setSectionStatus(els.movieConfigStatus, missing, "err");
     return;
   }
   state.shareIdempotencyKey = crypto.randomUUID();
@@ -769,25 +800,79 @@ function closeShare() {
   els.movieShare.focus();
 }
 
+function openImport() {
+  els.importText.value = "";
+  els.importDetails.textContent = "";
+  els.importStatus.textContent = "";
+  els.importConfirm.disabled = false;
+  els.importOverlay.classList.remove("hidden");
+  els.importText.focus();
+}
+
+function closeImport() {
+  els.importOverlay.classList.add("hidden");
+  els.movieImport.focus();
+}
+
+/**
+ * Sanitize and parse pasted share text the same way Poll Emcees does,
+ * then save it when the video name is new.
+ */
+async function importPastedMovie() {
+  const movie = parseImportedShareText(els.importText.value);
+  els.importDetails.textContent = "";
+  if (!movie) {
+    els.importStatus.textContent = "That text is not a movie configuration.";
+    return;
+  }
+  if (!movieHasNameAndUrl(movie)) {
+    els.importStatus.textContent = "The share needs a video name and a video URL.";
+    return;
+  }
+  els.importDetails.textContent = formatImportDetails(movie).join("\n");
+  els.importStatus.textContent = "Checking the video host...";
+  els.importConfirm.disabled = true;
+  try {
+    if (!(await importedMovieHostIsPublic(movie))) {
+      els.importStatus.textContent = "The video hostname is localhost or resolves to a private address.";
+      return;
+    }
+    if (!shouldImportSharedMovie(state.movies, movie)) {
+      els.importStatus.textContent = `A movie named ${movie.videoName} already exists.`;
+      return;
+    }
+    const saved = importSharedMovie(movie);
+    if (!saved) {
+      els.importStatus.textContent = "No movie configuration was imported.";
+      return;
+    }
+    state.emceePoll.importedShares = rememberImportedShare(state.emceePoll.importedShares, {
+      videoName: saved.videoName,
+    });
+    persistState();
+    renderMovieSelect();
+    els.importStatus.textContent = `Imported ${saved.videoName}. Choose it to load it.`;
+  } finally {
+    els.importConfirm.disabled = false;
+  }
+}
+
 /**
  * Add a parsed share as a new movie. An existing movie with the same
  * video name is left unchanged. Returns the saved movie, or null when
  * the share was not imported.
  */
 function importSharedMovie(movie) {
-  if (!shouldImportSharedMovie(state.movies, movie)) return null;
   const imported = {
     ...movie,
     postHashtags: sanitizePostHashtags(movie.postHashtags),
     followedHashtag: sanitizeFollowedHashtag(movie.followedHashtag),
   };
   if (imported.startAt) imported.timeZone = localTimeZone();
-  const saved = {
-    id: crypto.randomUUID(),
-    ...imported,
-  };
-  state.movies.push(saved);
-  return saved;
+  const result = addImportedMovie(state.movies, imported);
+  if (!result.saved) return null;
+  state.movies = result.movies;
+  return result.saved;
 }
 
 function statusHasShareTag(status) {
@@ -833,8 +918,8 @@ function renderEmceeCandidates(candidates) {
  * Walk one emcee's #monsterodeon posts.
  * New polls start at the newest post and stop at the saved newest id.
  * If older history is unfinished, the walk continues from the saved oldest id.
- * One emcee never fetches more than 400 posts in a poll, and never more than
- * 400 older posts in total.
+ * One emcee never fetches more than 80 posts in a poll, and never more than
+ * 80 older posts in total.
  */
 async function collectEmceeShareStatuses(config, accountId, cursor) {
   const statuses = [];
@@ -941,8 +1026,10 @@ async function pollEmcees() {
       for (const status of statuses) {
         const source = status.reblog || status;
         if (!statusHasShareTag(source)) continue;
-        const movie = parseMovieShare(truncateSharePost(htmlToPlainText(source.content)));
+        const movie = parseImportedShareText(source.content);
         if (!movie) continue;
+        if (!movieHasNameAndUrl(movie)) continue;
+        if (!(await importedMovieHostIsPublic(movie))) continue;
         const alreadyImported = hasImportedShare(state.emceePoll.importedShares, {
           statusId: source.id,
           videoName: movie.videoName,
@@ -988,6 +1075,7 @@ async function importSelectedEmceeMovies() {
   let imported = 0;
   for (const checkbox of selected) {
     const candidate = state.emceeCandidates[Number(checkbox.dataset.index)];
+    if (candidate && !(await importedMovieHostIsPublic(candidate.movie))) continue;
     const saved = candidate ? importSharedMovie(candidate.movie) : null;
     if (!saved) continue;
     imported += 1;
@@ -1204,6 +1292,11 @@ function bindHotkeys() {
       closeShare();
       return;
     }
+    if (event.key === "Escape" && importOpen()) {
+      event.preventDefault();
+      closeImport();
+      return;
+    }
     if (event.key === "Escape" && emceeOpen()) {
       event.preventDefault();
       closeEmceePoll();
@@ -1214,7 +1307,7 @@ function bindHotkeys() {
       closeDeleteAll();
       return;
     }
-    if (helpOpen() || shareOpen() || emceeOpen() || deleteAllOpen()) return;
+    if (helpOpen() || shareOpen() || importOpen() || emceeOpen() || deleteAllOpen()) return;
     if (isTypingTarget(event.target)) {
       if (event.key === "Escape" && overlayOpen()) {
         event.preventDefault();
@@ -1403,11 +1496,12 @@ els.movieDelete.addEventListener("click", async () => {
 els.movieConfigForm.addEventListener("submit", async (event) => {
   event.preventDefault();
   const draft = readConfigSection(els.movieConfigForm);
-  const name = draft.videoName.trim();
-  if (!name) {
-    setSectionStatus(els.movieConfigStatus, "Enter a video name before saving.", "err");
+  const missing = missingMovieFieldsMessage(draft, "saving");
+  if (missing) {
+    setSectionStatus(els.movieConfigStatus, missing, "err");
     return;
   }
+  const name = draft.videoName.trim();
   if (findMovieByName(state.movies, name, state.activeMovieId)) {
     setSectionStatus(els.movieConfigStatus, `A movie named ${name} already exists.`, "err");
     return;
@@ -1444,11 +1538,21 @@ els.userConfigForm.addEventListener("submit", async (event) => {
 });
 
 els.movieShare.addEventListener("click", openShare);
+els.movieImport.addEventListener("click", openImport);
+els.importConfirm.addEventListener("click", importPastedMovie);
+els.importClose.addEventListener("click", closeImport);
+els.importOverlay.addEventListener("click", (event) => {
+  if (event.target === els.importOverlay) closeImport();
+});
 els.shareClose.addEventListener("click", closeShare);
 els.shareOverlay.addEventListener("click", (event) => {
   if (event.target === els.shareOverlay) closeShare();
 });
 els.shareCopy.addEventListener("click", async () => {
+  if (!shareBodyReady(els.shareText.value)) {
+    els.shareStatus.textContent = "The share needs a video name and a video URL.";
+    return;
+  }
   try {
     await navigator.clipboard.writeText(shareCopyText());
     els.shareStatus.textContent = "Copied.";
@@ -1469,6 +1573,10 @@ els.sharePublish.addEventListener("click", async () => {
   const length = spoilerText.length + text.length;
   if (!text) {
     els.shareStatus.textContent = "Enter the movie configuration before posting.";
+    return;
+  }
+  if (!shareBodyReady(text)) {
+    els.shareStatus.textContent = "The share needs a video name and a video URL.";
     return;
   }
   if (length > state.maxChars) {

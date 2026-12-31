@@ -266,7 +266,7 @@
             <div class="config-actions">
               <span class="help-tip">
                 <button type="submit" aria-describedby="help-movie-save">Save</button>
-                <span id="help-movie-save" class="help-tip-text" role="tooltip">Save this movie configuration under its video name.</span>
+                <span id="help-movie-save" class="help-tip-text" role="tooltip">Save this movie configuration under its video name. A video name and a video URL are required.</span>
               </span>
               <span class="help-tip">
                 <button type="button" id="movie-test-connection" aria-describedby="help-movie-test">Test connection</button>
@@ -274,7 +274,11 @@
               </span>
               <span class="help-tip">
                 <button type="button" id="movie-share" aria-describedby="help-share">Share</button>
-                <span id="help-share" class="help-tip-text" role="tooltip">Show an editable movie-configuration post. The title is shown in timelines, and the body holds the settings another Monsterodeon page can import.</span>
+                <span id="help-share" class="help-tip-text" role="tooltip">Show an editable movie-configuration post. A video name and a video URL are required. The title is shown in timelines, and the body holds the settings another Monsterodeon page can import.</span>
+              </span>
+              <span class="help-tip">
+                <button type="button" id="movie-import" aria-describedby="help-movie-import">Import</button>
+                <span id="help-movie-import" class="help-tip-text" role="tooltip">Paste a shared movie configuration. The text is sanitized and parsed the same way as a share found by Poll Emcees. Import can only add a new movie. An existing movie is never overwritten.</span>
               </span>
               <span class="help-tip delete-all">
                 <button type="button" id="movie-delete-all" aria-describedby="help-movie-delete-all">Delete All</button>
@@ -336,7 +340,7 @@
                 <label for="emcees">Emcees</label>
                 <span class="help-tip">
                   <button type="button" class="help-btn" aria-label="Help for emcees" aria-describedby="emcees-help">?</button>
-                  <span id="emcees-help" class="help-tip-text" role="tooltip">Emcees are Mastodon accounts whose #monsterodeon posts Poll Emcees scans for movie shares. You choose which found movies to import. A saved movie with the same video name is left unchanged. A movie that was already imported is not offered again, even after it is deleted. Import saves the movie and leaves it unarmed.</span>
+                  <span id="emcees-help" class="help-tip-text" role="tooltip">Emcees are Mastodon accounts whose #monsterodeon posts Poll Emcees scans for movie shares. You choose which found movies to import. Import can only add a new movie. An existing movie is never overwritten. A movie that was already imported is not offered again, even after it is deleted. Import saves the movie and leaves it unarmed.</span>
                 </span>
               </div>
               <textarea id="emcees" name="emcees" rows="3" placeholder="@host or @host@server, one per line"></textarea>
@@ -352,7 +356,7 @@
               </span>
               <span class="help-tip">
                 <button type="button" id="poll-emcees" aria-describedby="help-poll-emcees">Poll Emcees</button>
-                <span id="help-poll-emcees" class="help-tip-text" role="tooltip">Scan each emcee for #monsterodeon movie shares, including older posts and shares the emcee boosted. One poll fetches at most 400 posts from any single emcee, and older history for that emcee also stops at 400 posts. The list shows the original author and the imported URL, start time, hashtags, visibility, sensitive flag, and content warning. Choose which movies to import. A movie that was already imported is not offered again, even after it is deleted. Import saves them and leaves the current movie selected.</span>
+                <span id="help-poll-emcees" class="help-tip-text" role="tooltip">Scan each emcee for #monsterodeon movie shares, including older posts and shares the emcee boosted. One poll fetches at most 80 posts from any single emcee, and older history for that emcee also stops at 80 posts. The list shows the original author and the imported URL, start time, hashtags, visibility, sensitive flag, and content warning. A share is left out if its video hostname is localhost or resolves to a private address. Choose which movies to import. Import can only add a new movie. An existing movie is never overwritten. A movie that was already imported is not offered again, even after it is deleted. Import saves them and leaves the current movie selected.</span>
               </span>
             </div>
             <p id="user-config-status" class="config-status"></p>
@@ -420,6 +424,22 @@
         Share shows a parseable movie-configuration post. It stays inside
         #shell so it remains visible in fullscreen.
       -->
+      <div id="import-overlay" class="help-overlay hidden">
+        <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="import-title">
+          <h2 id="import-title">Import movie configuration</h2>
+          <p>Paste a shared movie configuration. The title can say anything. The body is read from the version line onward.</p>
+          <label class="share-field">Shared text
+            <textarea id="import-text" rows="8"></textarea>
+          </label>
+          <p id="import-details" class="config-status"></p>
+          <p id="import-status" class="config-status"></p>
+          <div class="config-actions">
+            <button type="button" id="import-confirm">Import</button>
+            <button type="button" id="import-close">Close</button>
+          </div>
+        </div>
+      </div>
+
       <div id="share-overlay" class="help-overlay hidden">
         <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="share-title">
           <h2 id="share-title">Share movie configuration</h2>

@@ -232,6 +232,11 @@ export function findMovieByName(movies, name, exceptId = null) {
   );
 }
 
+/** A saved or shared movie needs both a video name and a video URL. */
+export function movieHasNameAndUrl(movie) {
+  return Boolean(String(movie?.videoName || "").trim() && String(movie?.videoUrl || "").trim());
+}
+
 /**
  * A shared movie may be imported only when no saved movie already uses
  * that video name. Matching ignores case and surrounding spaces.
@@ -241,6 +246,22 @@ export function shouldImportSharedMovie(movies, movie) {
   const name = String(movie?.videoName || "").trim();
   if (!name) return false;
   return !findMovieByName(movies, name);
+}
+
+/**
+ * Append a shared movie only when its video name is new.
+ * Existing movies stay unchanged, and the imported movie gets a fresh id.
+ */
+export function addImportedMovie(movies, movie, id) {
+  if (!shouldImportSharedMovie(movies, movie)) {
+    return { movies, saved: null };
+  }
+  const saved = {
+    ...movie,
+    id: id || crypto.randomUUID(),
+    videoName: String(movie.videoName || "").trim(),
+  };
+  return { movies: [...movies, saved], saved };
 }
 
 export { movieLabel };

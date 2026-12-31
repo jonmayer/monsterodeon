@@ -40,18 +40,18 @@ describe("emcee poll memory", () => {
     });
   });
 
-  it("stops history after 400 posts for one emcee", () => {
-    assert.equal(EMCEE_POLL_MAX_POSTS, 400);
-    assert.equal(remainingPollPosts(0), 400);
-    assert.equal(remainingPollPosts(400), 0);
-    assert.equal(remainingHistoryPosts({ fetchedCount: 360 }), 40);
-    assert.equal(remainingHistoryPosts({ fetchedCount: 400 }), 0);
+  it("stops history after 80 posts for one emcee", () => {
+    assert.equal(EMCEE_POLL_MAX_POSTS, 80);
+    assert.equal(remainingPollPosts(0), 80);
+    assert.equal(remainingPollPosts(80), 0);
+    assert.equal(remainingHistoryPosts({ fetchedCount: 40 }), 40);
+    assert.equal(remainingHistoryPosts({ fetchedCount: 80 }), 0);
     const cursor = updateEmceeCursor(
-      { newestId: "20", oldestId: "15", fetchedCount: 360 },
+      { newestId: "20", oldestId: "15", fetchedCount: 40 },
       [{ id: "12" }],
-      { fetchedCount: 400 },
+      { fetchedCount: 80 },
     );
-    assert.equal(cursor.fetchedCount, 400);
+    assert.equal(cursor.fetchedCount, 80);
     assert.equal(cursor.historyComplete, true);
   });
 

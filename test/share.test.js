@@ -12,6 +12,10 @@ import {
   formatMovieShareWarning,
   formatShareSourceLabel,
   htmlToPlainText,
+  importedHostname,
+  importedMovieHostIsPublic,
+  isPrivateAddress,
+  parseImportedShareText,
   parseMovieShare,
   sanitizeImportedVideoUrl,
   SHARE_POST_MAX_LENGTH,
@@ -43,9 +47,9 @@ describe("formatMovieShare", () => {
     assert.match(text, /^contentWarning: bright colors$/m);
   });
 
-  it("writes the sample video URL when the movie URL is blank", () => {
+  it("leaves the video URL blank when the movie has no URL", () => {
     const text = formatMovieShare({ ...movie, videoUrl: "" });
-    assert.match(text, /^videoUrl: https:\/\/interactive-examples\.mdn\.mozilla\.net\/media\/cc0-videos\/flower\.mp4$/m);
+    assert.match(text, /^videoUrl:\s*$/m);
   });
 
   it("strips a leading # from the followed hashtag", () => {
@@ -97,6 +101,13 @@ describe("parseMovieShare", () => {
     assert.match(text, /^startAt: 2026-12-31T01:00:00.000Z$/m);
     assert.equal(parseMovieShare(text).startAt, shared.startAt);
     assert.equal(parseMovieShare(text).timeZone, shared.timeZone);
+  });
+
+  it("parses pasted HTML the same way as a polled Mastodon post", () => {
+    const html = `<p>${formatMovieShare(movie).replaceAll("\n", "<br />")}</p>`;
+    const parsed = parseImportedShareText(html);
+    assert.equal(parsed.videoName, "Flower");
+    assert.equal(parsed.videoUrl, movie.videoUrl);
   });
 
   it("parses a Mastodon HTML post that uses line breaks", () => {
@@ -177,6 +188,8 @@ Sensitive: yes
     assert.equal(parseMovieShare("version: 1\nvideoName: Flower\nvideoUrl: https://user:pass@example.test/a.mp4\n"), null);
     assert.equal(parseMovieShare("version: 1\nvideoName: Flower\nvideoUrl: https://127.0.0.1/a.mp4\n"), null);
     assert.equal(parseMovieShare("version: 1\nvideoName: Flower\nvideoUrl: https://192.168.1.2/a.mp4\n"), null);
+    assert.equal(parseMovieShare("version: 1\nvideoName: Flower\nvideoUrl: https://localhost./a.mp4\n"), null);
+    assert.equal(parseMovieShare("version: 1\nvideoName: Flower\nvideoUrl: https://[::ffff:127.0.0.1]/a.mp4\n"), null);
   });
 
   it("strips control and bidi characters from the imported name and warning", () => {
@@ -219,8 +232,60 @@ describe("sanitizeImportedVideoUrl", () => {
 
   it("rejects localhost and private IPv6", () => {
     assert.equal(sanitizeImportedVideoUrl("https://localhost/a.mp4"), "");
+    assert.equal(sanitizeImportedVideoUrl("https://localhost./a.mp4"), "");
     assert.equal(sanitizeImportedVideoUrl("https://[::1]/a.mp4"), "");
     assert.equal(sanitizeImportedVideoUrl("https://[fc00::1]/a.mp4"), "");
+    assert.equal(sanitizeImportedVideoUrl("https://[::ffff:127.0.0.1]/a.mp4"), "");
+  });
+});
+
+describe("importedHostname", () => {
+  it("parses the hostname and drops a trailing dot", () => {
+    assert.equal(importedHostname("https://cdn.example.test./night.mp4"), "cdn.example.test");
+    assert.equal(importedHostname("https://[::ffff:7f00:1]/a.mp4"), "::ffff:7f00:1");
+  });
+});
+
+describe("importedMovieHostIsPublic", () => {
+  it("treats loopback and RFC 1918 addresses as private", () => {
+    assert.equal(isPrivateAddress("127.0.0.1"), true);
+    assert.equal(isPrivateAddress("10.1.2.3"), true);
+    assert.equal(isPrivateAddress("192.168.0.9"), true);
+    assert.equal(isPrivateAddress("::1"), true);
+    assert.equal(isPrivateAddress("::ffff:127.0.0.1"), true);
+    assert.equal(isPrivateAddress("8.8.8.8"), false);
+  });
+
+  it("rejects a hostname that resolves to a private address", async () => {
+    const allowed = await importedMovieHostIsPublic(
+      { videoUrl: "https://cdn.example.test/night.mp4" },
+      async () => ["10.0.0.8"],
+    );
+    assert.equal(allowed, false);
+  });
+
+  it("rejects a hostname when any resolved address is private", async () => {
+    const allowed = await importedMovieHostIsPublic(
+      { videoUrl: "https://cdn.example.test/night.mp4" },
+      async () => ["8.8.8.8", "127.0.0.1"],
+    );
+    assert.equal(allowed, false);
+  });
+
+  it("accepts a hostname that resolves only to public addresses", async () => {
+    const allowed = await importedMovieHostIsPublic(
+      { videoUrl: "https://cdn.example.test/night.mp4" },
+      async () => ["8.8.8.8", "2001:4860:4860::8888"],
+    );
+    assert.equal(allowed, true);
+  });
+
+  it("rejects a hostname that does not resolve", async () => {
+    const allowed = await importedMovieHostIsPublic(
+      { videoUrl: "https://cdn.example.test/night.mp4" },
+      async () => [],
+    );
+    assert.equal(allowed, false);
   });
 });
 

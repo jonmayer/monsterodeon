@@ -6,7 +6,7 @@
   can parse it. version lets a later release change the format.
 */
 
-import { SAMPLE_VIDEO_URL, sanitizeFollowedHashtag, sanitizePostHashtags } from "./config.js";
+import { sanitizeFollowedHashtag, sanitizePostHashtags } from "./config.js";
 import { formatZonedStart, parseSharedStart, parseStartAt } from "./time.js";
 
 export const SHARE_VERSION = 1;
@@ -64,7 +64,7 @@ export function formatMovieShare(movie) {
   const lines = [
     `version: ${SHARE_VERSION}`,
     `videoName: ${stripShareHashes(movie.videoName)}`,
-    `videoUrl: ${stripShareHashes(String(movie.videoUrl || "").trim() || SAMPLE_VIDEO_URL)}`,
+    `videoUrl: ${stripShareHashes(String(movie.videoUrl || "").trim())}`,
     `postHashtags: ${stripShareHashes(movie.postHashtags)}`,
     `followedHashtag: ${stripShareHashes(movie.followedHashtag)}`,
     `visibility: ${stripShareHashes(movie.visibility || "public")}`,
@@ -133,6 +133,7 @@ function isPrivateIPv4(host) {
   if (!nums) return false;
   const [a, b] = nums;
   if (a === 0 || a === 10 || a === 127) return true;
+  if (a === 100 && b >= 64 && b <= 127) return true;
   if (a === 169 && b === 254) return true;
   if (a === 172 && b >= 16 && b <= 31) return true;
   if (a === 192 && b === 168) return true;
@@ -154,9 +155,23 @@ function expandIPv6(host) {
   return groups.map((group) => parseInt(group || "0", 16));
 }
 
+function mappedIPv4(groups) {
+  if (!groups || groups.length !== 8) return "";
+  const mapped = groups.slice(0, 5).every((part) => part === 0) && groups[5] === 0xffff;
+  if (!mapped) return "";
+  return [
+    groups[6] >> 8,
+    groups[6] & 0xff,
+    groups[7] >> 8,
+    groups[7] & 0xff,
+  ].join(".");
+}
+
 function isPrivateIPv6(host) {
   const groups = expandIPv6(host);
   if (!groups || groups.some((part) => !Number.isInteger(part) || part < 0 || part > 0xffff)) return false;
+  const mapped = mappedIPv4(groups);
+  if (mapped) return isPrivateIPv4(mapped);
   const loopback = groups.slice(0, 7).every((part) => part === 0) && (groups[7] === 0 || groups[7] === 1);
   if (loopback) return true;
   const first = groups[0];
@@ -165,14 +180,37 @@ function isPrivateIPv6(host) {
   return false;
 }
 
-function isBlockedImportHost(hostname) {
-  const host = String(hostname || "").replace(/^\[|\]$/g, "").toLowerCase();
-  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return true;
-  if (host.includes(".")) {
-    if (isPrivateIPv4(host)) return true;
-    if (!ipv4Parts(host) && host.includes(":")) return true;
+/** Hostname from a video URL, without brackets or a trailing dot. */
+export function importedHostname(value) {
+  let url;
+  try {
+    url = new URL(String(value || "").trim());
+  } catch {
+    return "";
   }
-  return isPrivateIPv6(host);
+  let host = String(url.hostname || "").replace(/^\[|\]$/g, "").toLowerCase();
+  while (host.endsWith(".")) host = host.slice(0, -1);
+  return host;
+}
+
+export function isPrivateAddress(address) {
+  const host = String(address || "").replace(/^\[|\]$/g, "").toLowerCase();
+  if (!host) return true;
+  if (ipv4Parts(host)) return isPrivateIPv4(host);
+  if (host.includes(":")) {
+    const dotted = host.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
+    if (dotted) return isPrivateIPv4(dotted[1]);
+    const groups = expandIPv6(host);
+    if (!groups || groups.some((part) => !Number.isInteger(part) || part < 0 || part > 0xffff)) return true;
+    return isPrivateIPv6(host);
+  }
+  return false;
+}
+
+function isBlockedImportHost(hostname) {
+  const host = String(hostname || "").replace(/^\[|\]$/g, "").toLowerCase().replace(/\.+$/, "");
+  if (!host || host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local")) return true;
+  return isPrivateAddress(host);
 }
 
 /**
@@ -189,8 +227,71 @@ export function sanitizeImportedVideoUrl(value) {
     return "";
   }
   if (url.protocol !== "https:" || url.username || url.password) return "";
-  if (!url.hostname || isBlockedImportHost(url.hostname)) return "";
+  const host = importedHostname(url.href);
+  if (!host || isBlockedImportHost(host)) return "";
   return url.href;
+}
+
+const DOH_RESOLVERS = [
+  "https://cloudflare-dns.com/dns-query",
+  "https://dns.google/resolve",
+];
+
+async function queryDoh(endpoint, hostname, type) {
+  const url = `${endpoint}?name=${encodeURIComponent(hostname)}&type=${type}`;
+  const response = await fetch(url, {
+    headers: { Accept: "application/dns-json" },
+    signal: AbortSignal.timeout(5000),
+  });
+  if (!response.ok) throw new Error("DNS lookup failed.");
+  const body = await response.json();
+  if (body.Status !== 0 && body.Status !== 3) throw new Error("DNS lookup failed.");
+  const wanted = type === "AAAA" ? 28 : 1;
+  return (body.Answer || [])
+    .filter((record) => record.type === wanted)
+    .map((record) => String(record.data || "").trim())
+    .filter(Boolean);
+}
+
+/** Resolve a hostname to A and AAAA addresses. IP literals are returned as-is. */
+export async function resolveHostAddresses(hostname) {
+  const host = String(hostname || "").replace(/^\[|\]$/g, "").toLowerCase().replace(/\.+$/, "");
+  if (!host) return [];
+  if (ipv4Parts(host) || host.includes(":")) return [host];
+  let lastError = null;
+  for (const endpoint of DOH_RESOLVERS) {
+    try {
+      const [a, aaaa] = await Promise.all([
+        queryDoh(endpoint, host, "A"),
+        queryDoh(endpoint, host, "AAAA"),
+      ]);
+      return [...a, ...aaaa];
+    } catch (error) {
+      lastError = error;
+    }
+  }
+  throw lastError || new Error("DNS lookup failed.");
+}
+
+/**
+ * Resolve the imported video hostname and accept it only when every
+ * address is outside the private blocks, including localhost.
+ */
+export async function importedMovieHostIsPublic(movie, resolveHost = resolveHostAddresses) {
+  const raw = String(movie?.videoUrl || "").trim();
+  if (!raw) return true;
+  const videoUrl = sanitizeImportedVideoUrl(raw);
+  if (!videoUrl) return false;
+  const host = importedHostname(videoUrl);
+  if (!host || isBlockedImportHost(host)) return false;
+  let addresses;
+  try {
+    addresses = await resolveHost(host);
+  } catch {
+    return false;
+  }
+  if (!Array.isArray(addresses) || !addresses.length) return false;
+  return addresses.every((address) => !isPrivateAddress(address) && !isBlockedImportHost(address));
 }
 
 /** Lines shown beside an imported share before the user confirms it. */
@@ -207,6 +308,14 @@ export function formatImportDetails(movie) {
     `Sensitive: ${movie.sensitive ? "yes" : "no"}`,
     `Warning: ${movie.contentWarning || "none"}`,
   ];
+}
+
+/**
+ * Turn pasted or posted share text into plain text, then parse it.
+ * HTML line breaks are kept, and the post is truncated before parsing.
+ */
+export function parseImportedShareText(text) {
+  return parseMovieShare(truncateSharePost(htmlToPlainText(text)));
 }
 
 /**

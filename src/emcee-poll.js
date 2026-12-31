@@ -5,7 +5,7 @@
 */
 
 export const EMCEE_POLL_PAGE_SIZE = 40;
-export const EMCEE_POLL_MAX_POSTS = 400;
+export const EMCEE_POLL_MAX_POSTS = 80;
 
 /** Posts still allowed in this poll for one emcee. */
 export function remainingPollPosts(fetchedThisPoll) {
@@ -13,7 +13,7 @@ export function remainingPollPosts(fetchedThisPoll) {
   return Math.max(0, EMCEE_POLL_MAX_POSTS - fetched);
 }
 
-/** Older posts still allowed for one emcee before the 400-post history cap. */
+/** Older posts still allowed for one emcee before the 80-post history cap. */
 export function remainingHistoryPosts(cursor) {
   if (cursor?.historyComplete) return 0;
   const fetched = Math.max(0, Number(cursor?.fetchedCount) || 0);
