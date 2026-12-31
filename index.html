@@ -147,7 +147,7 @@
                   <label for="movie-select">Saved movie</label>
                   <span class="help-tip">
                     <button type="button" class="help-btn" aria-label="Help for saved movie" aria-describedby="help-saved-movie">?</button>
-                    <span id="help-saved-movie" class="help-tip-text" role="tooltip">Choose a saved movie to restore its settings. An armed movie stays armed while another movie is selected, and it comes back armed when you choose it again. New movie starts a blank configuration without deleting the movies already saved.</span>
+                    <span id="help-saved-movie" class="help-tip-text" role="tooltip">Choose a saved movie to restore its settings. An armed movie stays armed while another movie is selected, and it comes back armed when you choose it again. New movie starts a blank configuration without deleting the movies already saved. The first visit saves Big Buck Bunny as an example movie, with posting and following hashtags #monsterodeon_testing. Delete All removes every saved movie after a confirmation, then adds Big Buck Bunny back.</span>
                   </span>
                 </div>
                 <select id="movie-select"></select>
@@ -275,6 +275,10 @@
                 <button type="button" id="movie-share" aria-describedby="help-share">Share</button>
                 <span id="help-share" class="help-tip-text" role="tooltip">Show an editable movie-configuration post. The title is shown in timelines, and the body holds the settings another Monsterodeon page can import.</span>
               </span>
+              <span class="help-tip delete-all">
+                <button type="button" id="movie-delete-all" aria-describedby="help-movie-delete-all">Delete All</button>
+                <span id="help-movie-delete-all" class="help-tip-text" role="tooltip">Delete every saved movie after a confirmation. Big Buck Bunny is added back as the example movie, and New movie... is selected.</span>
+              </span>
             </div>
             <p id="movie-config-status" class="config-status"></p>
           </form>
@@ -331,7 +335,7 @@
                 <label for="emcees">Emcees</label>
                 <span class="help-tip">
                   <button type="button" class="help-btn" aria-label="Help for emcees" aria-describedby="emcees-help">?</button>
-                  <span id="emcees-help" class="help-tip-text" role="tooltip">Emcees are Mastodon accounts whose recent posts Poll Emcees scans for #monsterodeon movie shares. You choose which found movies to import. A saved movie with the same video name is left unchanged. An imported movie with a valid start time is loaded and armed.</span>
+                  <span id="emcees-help" class="help-tip-text" role="tooltip">Emcees are Mastodon accounts whose recent posts Poll Emcees scans for #monsterodeon movie shares. You choose which found movies to import. A saved movie with the same video name is left unchanged. Import saves the movie and leaves it unarmed.</span>
                 </span>
               </div>
               <textarea id="emcees" name="emcees" rows="3" placeholder="@host or @host@server, one per line"></textarea>
@@ -347,7 +351,7 @@
               </span>
               <span class="help-tip">
                 <button type="button" id="poll-emcees" aria-describedby="help-poll-emcees">Poll Emcees</button>
-                <span id="help-poll-emcees" class="help-tip-text" role="tooltip">Scan recent posts from each emcee for #monsterodeon movie shares, then choose which ones to import. An imported movie with a valid start time is loaded and armed.</span>
+                <span id="help-poll-emcees" class="help-tip-text" role="tooltip">Scan recent posts from each emcee for #monsterodeon movie shares, including shares the emcee boosted. The list shows the original author and the imported URL, start time, hashtags, visibility, sensitive flag, and content warning. Choose which movies to import. Import saves them and leaves the current movie selected.</span>
               </span>
             </div>
             <p id="user-config-status" class="config-status"></p>
@@ -393,6 +397,20 @@
           <div class="config-actions">
             <button type="button" id="emcee-import">Import</button>
             <button type="button" id="emcee-close">Close</button>
+          </div>
+        </div>
+      </div>
+
+      <!--
+        Delete All asks before removing every saved movie configuration.
+      -->
+      <div id="delete-all-overlay" class="help-overlay hidden">
+        <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="delete-all-title">
+          <h2 id="delete-all-title">Delete all movie configurations?</h2>
+          <p>Every saved movie is removed. Big Buck Bunny is added back as the example movie, and New movie... is selected.</p>
+          <div class="config-actions">
+            <button type="button" id="delete-all-confirm">Delete All</button>
+            <button type="button" id="delete-all-cancel">Cancel</button>
           </div>
         </div>
       </div>

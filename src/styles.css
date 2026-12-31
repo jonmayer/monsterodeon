@@ -287,6 +287,15 @@ button:disabled {
   align-items: center;
 }
 
+#movie-config-form .config-actions .delete-all {
+  margin-left: auto;
+}
+
+#delete-all-confirm {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
 /* Taller buttons keep the icon on top and the hotkey underneath. */
 .toolbar button {
   min-width: 4.8rem;
@@ -647,6 +656,8 @@ button:disabled {
 .emcee-choice small {
   display: block;
   color: var(--muted);
+  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .share-field {

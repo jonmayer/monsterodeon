@@ -9,6 +9,7 @@ import {
   activeVideo,
   appendHashtags,
   blankMovie,
+  exampleMovie,
   findMovieByName,
   loadAppState,
   shouldImportSharedMovie,
@@ -35,12 +36,15 @@ import {
 } from "./jpeg-estimate.js";
 import { formatSkew, formatTimestamp, Player, testVideoPlayable } from "./player.js";
 import {
+  formatImportDetails,
   formatMovieShare,
   formatMovieShareWarning,
+  formatShareSourceLabel,
   htmlToPlainText,
   parseEmceeList,
   parseMovieShare,
   SHARE_HASHTAG,
+  truncateSharePost,
 } from "./share.js";
 import {
   defaultTimeZone,
@@ -96,6 +100,10 @@ const els = {
   feedPane: document.querySelector("#feed-pane"),
   movieSelect: document.querySelector("#movie-select"),
   movieDelete: document.querySelector("#movie-delete"),
+  movieDeleteAll: document.querySelector("#movie-delete-all"),
+  deleteAllOverlay: document.querySelector("#delete-all-overlay"),
+  deleteAllConfirm: document.querySelector("#delete-all-confirm"),
+  deleteAllCancel: document.querySelector("#delete-all-cancel"),
   movieConfigForm: document.querySelector("#movie-config-form"),
   userConfigForm: document.querySelector("#user-config-form"),
   movieConfigStatus: document.querySelector("#movie-config-status"),
@@ -136,7 +144,8 @@ const els = {
 
 const loaded = loadAppState();
 // Keep stored movies legal after dropping characters that tags cannot contain.
-if (loaded.tagsSanitized) saveAppState(loaded);
+// The first visit also stores the Big Buck Bunny example movie.
+if (loaded.tagsSanitized || loaded.seededExample) saveAppState(loaded);
 
 const state = {
   config: loaded.config,
@@ -171,6 +180,7 @@ function showView() {
   els.playerView.classList.toggle("hidden", configRoute);
   els.configView.classList.toggle("hidden", !configRoute);
   if (!configRoute && helpOpen()) closeTokenHelp();
+  if (!configRoute && deleteAllOpen()) closeDeleteAll();
 }
 
 function setSectionStatus(statusEl, message, kind = "") {
@@ -666,6 +676,35 @@ function emceeOpen() {
   return !els.emceeOverlay.classList.contains("hidden");
 }
 
+function deleteAllOpen() {
+  return !els.deleteAllOverlay.classList.contains("hidden");
+}
+
+function openDeleteAll() {
+  els.deleteAllOverlay.classList.remove("hidden");
+  els.deleteAllCancel.focus();
+}
+
+function closeDeleteAll() {
+  els.deleteAllOverlay.classList.add("hidden");
+  els.movieDeleteAll.focus();
+}
+
+/** Remove every saved movie, restore the example, and select New movie. */
+async function deleteAllMovies() {
+  closeDeleteAll();
+  state.armedMovieIds.clear();
+  state.movies = [exampleMovie()];
+  state.activeMovieId = null;
+  state.config = { ...state.config, ...blankMovie() };
+  persistState();
+  applyMovieToForm(blankMovie());
+  renderMovieSelect();
+  stopLiveSchedule();
+  setSectionStatus(els.movieConfigStatus, "Deleted all movie configurations.", "ok");
+  await initPlayer();
+}
+
 function openShare() {
   const draft = readConfigSection(els.movieConfigForm);
   if (!draft.videoName.trim()) {
@@ -729,7 +768,7 @@ function statusHasShareTag(status) {
   const tags = status.tags || [];
   if (tags.some((tag) => String(tag.name || "").toLowerCase() === SHARE_HASHTAG)) return true;
   const warning = String(status.spoilerText || "").toLowerCase();
-  const body = htmlToPlainText(status.content).toLowerCase();
+  const body = truncateSharePost(htmlToPlainText(status.content)).toLowerCase();
   return warning.includes(`#${SHARE_HASHTAG}`) || body.includes(`#${SHARE_HASHTAG}`);
 }
 
@@ -753,9 +792,10 @@ function renderEmceeCandidates(candidates) {
     const text = document.createElement("span");
     text.textContent = candidate.movie.videoName;
     const detail = document.createElement("small");
-    detail.textContent = candidate.canImport
+    const source = candidate.canImport
       ? `From ${candidate.sourceLabel}`
       : `From ${candidate.sourceLabel}. Already saved.`;
+    detail.textContent = [source, ...formatImportDetails(candidate.movie)].join("\n");
     text.append(detail);
     label.append(checkbox, text);
     els.emceeResults.append(label);
@@ -797,14 +837,17 @@ async function pollEmcees() {
       for (const status of statuses) {
         const source = status.reblog || status;
         if (!statusHasShareTag(source)) continue;
-        const movie = parseMovieShare(htmlToPlainText(source.content));
+        const movie = parseMovieShare(truncateSharePost(htmlToPlainText(source.content)));
         if (!movie) continue;
         const nameKey = movie.videoName.trim().toLowerCase();
         if (seenNames.has(nameKey)) continue;
         seenNames.add(nameKey);
         candidates.push({
           movie,
-          sourceLabel: `@${account.acct}`,
+          sourceLabel: formatShareSourceLabel(
+            source.account,
+            status.reblog ? account : null,
+          ),
           canImport: shouldImportSharedMovie(state.movies, movie),
         });
       }
@@ -824,28 +867,22 @@ async function pollEmcees() {
 async function importSelectedEmceeMovies() {
   const selected = [...els.emceeResults.querySelectorAll("input[type=checkbox]:checked")];
   let imported = 0;
-  let movieToArm = null;
   for (const checkbox of selected) {
     const candidate = state.emceeCandidates[Number(checkbox.dataset.index)];
     const saved = candidate ? importSharedMovie(candidate.movie) : null;
     if (!saved) continue;
     imported += 1;
-    if (parseStartAt(saved.startAt) !== null) movieToArm = saved;
   }
   if (imported) {
     persistState();
     renderMovieSelect();
   }
   els.emceePollStatus.textContent = imported
-    ? `Imported ${imported} movie configuration${imported === 1 ? "" : "s"}.`
+    ? `Imported ${imported} movie configuration${imported === 1 ? "" : "s"}. Choose one to load it.`
     : "No movie configurations were imported.";
   els.emceeImport.disabled = true;
   for (const checkbox of els.emceeResults.querySelectorAll("input[type=checkbox]")) {
     checkbox.disabled = true;
-  }
-  if (movieToArm) {
-    await activateMovie(movieToArm.id);
-    await armSchedule();
   }
 }
 
@@ -1045,7 +1082,12 @@ function bindHotkeys() {
       closeEmceePoll();
       return;
     }
-    if (helpOpen() || shareOpen() || emceeOpen()) return;
+    if (event.key === "Escape" && deleteAllOpen()) {
+      event.preventDefault();
+      closeDeleteAll();
+      return;
+    }
+    if (helpOpen() || shareOpen() || emceeOpen() || deleteAllOpen()) return;
     if (isTypingTarget(event.target)) {
       if (event.key === "Escape" && overlayOpen()) {
         event.preventDefault();
@@ -1196,6 +1238,15 @@ els.movieSelect.addEventListener("change", async () => {
   }
   await activateMovie(movieId);
   setSectionStatus(els.movieConfigStatus, `Restored ${movieLabel(state.movies.find((movie) => movie.id === movieId))}.`, "ok");
+});
+
+els.movieDeleteAll.addEventListener("click", openDeleteAll);
+els.deleteAllCancel.addEventListener("click", closeDeleteAll);
+els.deleteAllConfirm.addEventListener("click", () => {
+  deleteAllMovies();
+});
+els.deleteAllOverlay.addEventListener("click", (event) => {
+  if (event.target === els.deleteAllOverlay) closeDeleteAll();
 });
 
 els.movieDelete.addEventListener("click", async () => {

@@ -175,14 +175,45 @@ export function parseStartAt(value) {
   return Number.isFinite(ms) ? ms : null;
 }
 
+/** Accept only a UTC instant such as 2026-12-31T01:00:00.000Z. */
+export function parseStrictIsoInstant(value) {
+  const text = String(value || "").trim();
+  const match = text.match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.(\d{1,3}))?Z$/);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const hour = Number(match[4]);
+  const minute = Number(match[5]);
+  const second = Number(match[6]);
+  const fraction = match[7] || "0";
+  const ms = Number(fraction.padEnd(3, "0"));
+  const date = new Date(Date.UTC(year, month - 1, day, hour, minute, second, ms));
+  if (
+    date.getUTCFullYear() !== year ||
+    date.getUTCMonth() !== month - 1 ||
+    date.getUTCDate() !== day ||
+    date.getUTCHours() !== hour ||
+    date.getUTCMinutes() !== minute ||
+    date.getUTCSeconds() !== second ||
+    date.getUTCMilliseconds() !== ms
+  ) {
+    return null;
+  }
+  return date.getTime();
+}
+
 /**
  * Read startTime plus timeZone from a share.
  * startAt, when present, is the absolute instant and wins.
+ * A shared startAt must be a strict UTC instant.
  */
 export function parseSharedStart(fields) {
   const timeZone = String(fields.timeZone || "").trim();
-  const startAt = parseStartAt(fields.startAt);
-  if (startAt !== null) {
+  const rawStartAt = String(fields.startAt || "").trim();
+  if (rawStartAt) {
+    const startAt = parseStrictIsoInstant(rawStartAt);
+    if (startAt === null) return { startAt: "", timeZone: "" };
     return {
       startAt: new Date(startAt).toISOString(),
       timeZone: isValidTimeZone(timeZone) ? timeZone : "UTC",

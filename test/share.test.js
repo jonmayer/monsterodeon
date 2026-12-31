@@ -7,10 +7,15 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  formatImportDetails,
   formatMovieShare,
   formatMovieShareWarning,
+  formatShareSourceLabel,
   htmlToPlainText,
   parseMovieShare,
+  sanitizeImportedVideoUrl,
+  SHARE_POST_MAX_LENGTH,
+  truncateSharePost,
 } from "../src/share.js";
 
 const movie = {
@@ -154,6 +159,104 @@ Sensitive: yes
 
   it("rejects a post with no version line", () => {
     assert.equal(parseMovieShare("#monsterodeon\nvideoName: Flower\n"), null);
+  });
+
+  it("keeps the first value when a key is repeated", () => {
+    const parsed = parseMovieShare([
+      "version: 1",
+      "videoName: Flower",
+      "videoUrl: https://example.test/first.mp4",
+      "videoUrl: https://example.test/second.mp4",
+      "VideoUrl: https://example.test/third.mp4",
+    ].join("\n"));
+    assert.equal(parsed.videoUrl, "https://example.test/first.mp4");
+  });
+
+  it("rejects a video URL that is not public https", () => {
+    assert.equal(parseMovieShare("version: 1\nvideoName: Flower\nvideoUrl: http://example.test/a.mp4\n"), null);
+    assert.equal(parseMovieShare("version: 1\nvideoName: Flower\nvideoUrl: https://user:pass@example.test/a.mp4\n"), null);
+    assert.equal(parseMovieShare("version: 1\nvideoName: Flower\nvideoUrl: https://127.0.0.1/a.mp4\n"), null);
+    assert.equal(parseMovieShare("version: 1\nvideoName: Flower\nvideoUrl: https://192.168.1.2/a.mp4\n"), null);
+  });
+
+  it("strips control and bidi characters from the imported name and warning", () => {
+    const parsed = parseMovieShare("version: 1\nvideoName: Flow\u202Eer\ncontentWarning: spoil\u0007ers\n");
+    assert.equal(parsed.videoName, "Flower");
+    assert.equal(parsed.contentWarning, "spoilers");
+  });
+
+  it("drops a loose startAt instead of parsing it as a date", () => {
+    const parsed = parseMovieShare("version: 1\nvideoName: Flower\nstartAt: December 31, 2026\n");
+    assert.equal(parsed.startAt, "");
+  });
+
+  it("ignores fields that appear only after the post length cap", () => {
+    const prefix = "version: 1\nvideoName: Flower\nvideoUrl: https://example.test/first.mp4\n";
+    const parsed = parseMovieShare(`${prefix}${"x".repeat(SHARE_POST_MAX_LENGTH)}\ncontentWarning: hidden`);
+    assert.equal(parsed.videoUrl, "https://example.test/first.mp4");
+    assert.equal(parsed.contentWarning, "");
+  });
+});
+
+describe("truncateSharePost", () => {
+  it("leaves a short post unchanged", () => {
+    assert.equal(truncateSharePost("version: 1\nvideoName: Flower"), "version: 1\nvideoName: Flower");
+  });
+
+  it("drops a partial line past the length cap", () => {
+    const text = `version: 1\nvideoName: Flower\n${"a".repeat(SHARE_POST_MAX_LENGTH)}`;
+    assert.equal(truncateSharePost(text), "version: 1\nvideoName: Flower");
+  });
+});
+
+describe("sanitizeImportedVideoUrl", () => {
+  it("keeps a public https URL", () => {
+    assert.equal(
+      sanitizeImportedVideoUrl("https://example.test/night.mp4"),
+      "https://example.test/night.mp4",
+    );
+  });
+
+  it("rejects localhost and private IPv6", () => {
+    assert.equal(sanitizeImportedVideoUrl("https://localhost/a.mp4"), "");
+    assert.equal(sanitizeImportedVideoUrl("https://[::1]/a.mp4"), "");
+    assert.equal(sanitizeImportedVideoUrl("https://[fc00::1]/a.mp4"), "");
+  });
+});
+
+describe("formatImportDetails", () => {
+  it("lists the tainted fields the import dialog shows", () => {
+    assert.deepEqual(formatImportDetails({
+      videoUrl: "https://example.test/night.mp4",
+      startAt: "2026-12-31T01:00:00.000Z",
+      timeZone: "UTC",
+      followedHashtag: "#monsterdon",
+      postHashtags: "#monsterdon",
+      visibility: "public",
+      sensitive: false,
+      contentWarning: "",
+    }), [
+      "URL: https://example.test/night.mp4",
+      "Start: 2026-12-31T01:00:00.000Z UTC",
+      "Followed: #monsterdon",
+      "Posting: #monsterdon",
+      "Visibility: public",
+      "Sensitive: no",
+      "Warning: none",
+    ]);
+  });
+});
+
+describe("formatShareSourceLabel", () => {
+  it("shows the author of a direct post", () => {
+    assert.equal(formatShareSourceLabel({ acct: "host" }), "@host");
+  });
+
+  it("shows the original author when an emcee boosted the share", () => {
+    assert.equal(
+      formatShareSourceLabel({ acct: "writer@example.social" }, { acct: "host" }),
+      "@writer@example.social, boosted by @host",
+    );
   });
 });
 

@@ -35,9 +35,9 @@
           <h2>Watch a movie</h2>
           <ol>
             <li>Open <strong>Configuration</strong>.</li>
-            <li>In <strong>Movie Configuration</strong>, enter a video name and URL, or choose a saved movie.</li>
+            <li>In <strong>Movie Configuration</strong>, enter a video name and URL, or choose a saved movie. The first visit saves <strong>Big Buck Bunny</strong> as an example. <strong>New movie...</strong> stays selected until you choose that example. Its posting and following hashtags are <code>#monsterodeon_testing</code>.</li>
             <li>Use <strong>Test connection</strong> to check that the movie can play.</li>
-            <li>Click <strong>Save</strong>.</li>
+            <li>Click <strong>Save</strong>. <strong>Delete All</strong> asks for confirmation, then removes every saved movie, adds Big Buck Bunny back, and selects <strong>New movie...</strong>.</li>
             <li>Return to <strong>Player</strong>.</li>
           </ol>
           <p>The toolbar under the video skips through the movie, plays, pauses, captures, resyncs, and opens a text post. Each button shows its hotkey.</p>
@@ -49,7 +49,7 @@
             <li>Leave the time zone on your local zone, or pick another zone.</li>
             <li>Click <strong>Arm schedule</strong>.</li>
           </ol>
-          <p>The movie starts buffering immediately. At the chosen moment, playback starts. The countdown appears on the player. Keep this tab open until the movie starts. Importing a shared movie that already has a valid start time loads that movie and arms the schedule.</p>
+          <p>The movie starts buffering immediately. At the chosen moment, playback starts. The countdown appears on the player. Keep this tab open until the movie starts. Importing a shared movie saves its start time and leaves that movie unarmed until you select it.</p>
           <p><strong>Disarm schedule</strong> cancels the countdown. Choosing another saved movie leaves this movie armed. Selecting it again restores the armed schedule. <strong>Resync</strong> jumps to the place the schedule says the movie should be. Skew shows whether playback is ahead of or behind that timeline.</p>
 
           <h2>Capture and post</h2>
@@ -70,7 +70,7 @@
 
           <h2>Share a movie setup</h2>
           <p><strong>Share</strong> builds a post whose title is <code>#monsterodeon configuration for</code> the movie name in quotes. The body lists the movie settings, including the start time and time zone. <code>#</code> is removed from every body value. You can edit the title and the body, then copy or post them. Another Monsterodeon page imports the body from the <code>version:</code> line onward and puts <code>#</code> back on the hashtag fields.</p>
-          <p><strong>Emcees</strong> are Mastodon accounts whose recent posts you can scan. Click <strong>Poll Emcees</strong> to find <code>#monsterodeon</code> movie shares, select the ones you want, and click <strong>Import</strong>. A movie that already has the same name is left unchanged. An imported start time is converted to your local time zone, and the movie still starts at the same moment. If the imported movie has a valid start time, Monsterodeon loads that movie and arms the schedule.</p>
+          <p><strong>Emcees</strong> are Mastodon accounts whose recent posts you can scan. Click <strong>Poll Emcees</strong> to find <code>#monsterodeon</code> movie shares, including shares the emcee boosted. The list shows the original author, video URL, start time, hashtags, visibility, sensitive flag, and content warning. Select the ones you want, and click <strong>Import</strong>. A movie that already has the same name is left unchanged. The current movie stays selected. An imported video URL must be https and must not point at a private host. An imported start time is converted to your local time zone, and the movie still starts at the same moment once you arm it.</p>
 
           <h2>Keys</h2>
           <ul>

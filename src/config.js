@@ -8,6 +8,10 @@
 export const SAMPLE_VIDEO_URL =
   "https://interactive-examples.mdn.mozilla.net/media/cc0-videos/flower.mp4";
 export const SAMPLE_VIDEO_NAME = "MDN sample flower";
+export const EXAMPLE_MOVIE_ID = "big-buck-bunny";
+export const EXAMPLE_MOVIE_NAME = "Big Buck Bunny";
+export const EXAMPLE_MOVIE_URL = "https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8";
+export const EXAMPLE_MOVIE_HASHTAG = "#monsterodeon_testing";
 export const STORAGE_KEY = "monsterodeon.config";
 
 export const DEFAULT_CONFIG = {
@@ -54,6 +58,27 @@ export function blankMovie() {
   return movieFromConfig(DEFAULT_CONFIG);
 }
 
+/** Saved example movie added the first time the page opens. */
+export function exampleMovie() {
+  return normalizeMovie({
+    id: EXAMPLE_MOVIE_ID,
+    videoName: EXAMPLE_MOVIE_NAME,
+    videoUrl: EXAMPLE_MOVIE_URL,
+    postHashtags: EXAMPLE_MOVIE_HASHTAG,
+    followedHashtag: EXAMPLE_MOVIE_HASHTAG,
+  });
+}
+
+function firstRunState() {
+  return {
+    config: { ...DEFAULT_CONFIG },
+    movies: [exampleMovie()],
+    activeMovieId: null,
+    tagsSanitized: false,
+    seededExample: true,
+  };
+}
+
 function normalizeMovie(movie) {
   const normalized = {
     id: movie.id || crypto.randomUUID(),
@@ -77,7 +102,8 @@ function movieLabel(movie) {
 export function loadAppState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
-    const saved = raw ? JSON.parse(raw) : {};
+    if (!raw) return firstRunState();
+    const saved = JSON.parse(raw);
     const sourceMovies = Array.isArray(saved.movies) ? saved.movies : [];
     const movies = sourceMovies.map(normalizeMovie);
 
@@ -95,7 +121,9 @@ export function loadAppState() {
 
     const activeMovieId = movies.some((movie) => movie.id === saved.activeMovieId)
       ? saved.activeMovieId
-      : movies[0]?.id || null;
+      : Object.hasOwn(saved, "activeMovieId") && saved.activeMovieId == null
+        ? null
+        : movies[0]?.id || null;
     const activeMovie = movies.find((movie) => movie.id === activeMovieId);
     const config = {
       ...DEFAULT_CONFIG,
@@ -112,9 +140,9 @@ export function loadAppState() {
     delete config.screenshotSizeNames;
     config.postHashtags = sanitizePostHashtags(config.postHashtags);
     config.followedHashtag = sanitizeFollowedHashtag(config.followedHashtag);
-    return { config, movies, activeMovieId, tagsSanitized };
+    return { config, movies, activeMovieId, tagsSanitized, seededExample: false };
   } catch {
-    return { config: { ...DEFAULT_CONFIG }, movies: [], activeMovieId: null, tagsSanitized: false };
+    return { config: { ...DEFAULT_CONFIG }, movies: [], activeMovieId: null, tagsSanitized: false, seededExample: false };
   }
 }
 

@@ -12,6 +12,7 @@ import {
   localTimeZone,
   parseClockTime,
   parseSharedStart,
+  parseStrictIsoInstant,
   zonedWallTimeToUtcMs,
 } from "../src/time.js";
 
@@ -121,6 +122,19 @@ describe("parseSharedStart", () => {
     }), {
       startAt: "2026-12-31T01:00:00.000Z",
       timeZone: "America/New_York",
+    });
+  });
+
+  it("rejects a startAt that is not a strict UTC instant", () => {
+    assert.equal(parseStrictIsoInstant("December 31, 2026"), null);
+    assert.equal(parseStrictIsoInstant("2026-02-31T00:00:00.000Z"), null);
+    assert.deepEqual(parseSharedStart({
+      startAt: "December 31, 2026",
+      timeZone: "America/New_York",
+      startTime: "2026-12-30 20:00:00",
+    }), {
+      startAt: "",
+      timeZone: "",
     });
   });
 
