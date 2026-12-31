@@ -289,6 +289,7 @@ function fillScheduleFields(config) {
   if (startMs === null) {
     els.scheduleDate.value = "";
     els.scheduleTime.value = "";
+    updateScheduleTimeValidity();
     updateScheduleZoneNote();
     return;
   }
@@ -296,7 +297,23 @@ function fillScheduleFields(config) {
   const parts = formatZonedStart(startMs, els.scheduleZone.value);
   els.scheduleDate.value = parts.date;
   els.scheduleTime.value = formatClockTime(Number(parts.hour), Number(parts.minute));
+  updateScheduleTimeValidity();
   updateScheduleZoneNote();
+}
+
+/** Rewrite a finished time entry to the canonical form, such as "9:00 pm". */
+function canonicalizeScheduleTime() {
+  const clock = parseClockTime(els.scheduleTime.value);
+  if (!clock) return;
+  els.scheduleTime.value = formatClockTime(clock.hour, clock.minute);
+}
+
+/** Show an unparseable time in the danger color. An empty field stays neutral. */
+function updateScheduleTimeValidity() {
+  const value = els.scheduleTime.value.trim();
+  const invalid = Boolean(value) && !parseClockTime(value);
+  els.scheduleTime.classList.toggle("invalid-time", invalid);
+  els.scheduleTime.setAttribute("aria-invalid", invalid ? "true" : "false");
 }
 
 /** Read the split start-time controls as an absolute instant and zone. */
@@ -1002,9 +1019,25 @@ els.postBtn.addEventListener("click", () => {
   if (!overlayOpen()) openCompose("text");
 });
 for (const field of [els.scheduleDate, els.scheduleTime, els.scheduleZone]) {
-  field.addEventListener("input", updateScheduleZoneNote);
-  field.addEventListener("change", updateScheduleZoneNote);
+  field.addEventListener("input", () => {
+    if (field === els.scheduleTime && els.scheduleTime.classList.contains("invalid-time")) {
+      updateScheduleTimeValidity();
+    }
+    updateScheduleZoneNote();
+  });
+  field.addEventListener("change", () => {
+    if (field === els.scheduleTime) {
+      canonicalizeScheduleTime();
+      updateScheduleTimeValidity();
+    }
+    updateScheduleZoneNote();
+  });
 }
+els.scheduleTime.addEventListener("blur", () => {
+  canonicalizeScheduleTime();
+  updateScheduleTimeValidity();
+  updateScheduleZoneNote();
+});
 els.scheduleBtn.addEventListener("click", toggleSchedule);
 els.clickToStart.addEventListener("click", async () => {
   els.autoplayOverlay.classList.add("hidden");

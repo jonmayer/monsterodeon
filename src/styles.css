@@ -522,6 +522,11 @@ button:disabled {
   width: 8.5rem;
 }
 
+#schedule-time.invalid-time {
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
 .start-time-row input::placeholder,
 .config-form input::placeholder {
   color: var(--muted);

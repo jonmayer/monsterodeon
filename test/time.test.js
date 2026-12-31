@@ -89,6 +89,16 @@ describe("parseClockTime", () => {
     assert.equal(formatClockTime(21, 0), "9:00 pm");
     assert.equal(formatClockTime(0, 5), "12:05 am");
     assert.equal(formatClockTime(12, 0), "12:00 pm");
+    assert.equal(formatClockTime(11, 0), "11:00 am");
+  });
+
+  it("turns each accepted entry into the same canonical clock time", () => {
+    for (const typed of ["9:00pm", "9pm", "2100", "21:00"]) {
+      const clock = parseClockTime(typed);
+      assert.equal(formatClockTime(clock.hour, clock.minute), "9:00 pm");
+    }
+    const morning = parseClockTime("11:00");
+    assert.equal(formatClockTime(morning.hour, morning.minute), "11:00 am");
   });
 });
 

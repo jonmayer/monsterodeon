@@ -191,12 +191,12 @@
                 <label for="schedule-date">Start time</label>
                 <span class="help-tip">
                   <button type="button" class="help-btn" aria-label="Help for start time" aria-describedby="help-start-time">?</button>
-                  <span id="help-start-time" class="help-tip-text" role="tooltip">The date and time when the movie should start. Type an am/pm time such as 9:00pm or 9pm, or a 24-hour time such as 2100 or 21:00. The movie starts on that minute. Arm schedule begins the countdown. This tab must stay open until playback starts.</span>
+                  <span id="help-start-time" class="help-tip-text" role="tooltip">The date and time when the movie should start. Type an am/pm time such as 9:00pm or 9pm, or a 24-hour time such as 2100 or 21:00. The field then shows that time as 9:00 pm. The movie starts on that minute. Arm schedule begins the countdown. This tab must stay open until playback starts.</span>
                 </span>
               </div>
               <div class="start-time-row">
                 <input type="date" id="schedule-date" />
-                <input type="text" id="schedule-time" placeholder="HH:MM pm" aria-label="Start time" autocomplete="off" spellcheck="false" />
+                <input type="text" id="schedule-time" placeholder="HH:MM pm" aria-label="Start time" aria-invalid="false" autocomplete="off" spellcheck="false" />
               </div>
             </div>
             <div class="config-field">
