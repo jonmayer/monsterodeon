@@ -286,7 +286,7 @@
               </span>
               <span class="help-tip">
                 <button type="button" id="movie-share" aria-describedby="help-share">Share</button>
-                <span id="help-share" class="help-tip-text" role="tooltip">Show a #monsterodeon post that another Monsterodeon page can import as a movie configuration.</span>
+                <span id="help-share" class="help-tip-text" role="tooltip">Show an editable movie-configuration post. The title is shown in timelines, and the body holds the settings another Monsterodeon page can import.</span>
               </span>
             </div>
             <p id="movie-config-status" class="config-status"></p>
@@ -316,22 +316,26 @@
             </div>
             <div class="config-field">
               <div class="config-label-row">
-                <label for="screenshot-height">Screenshot height</label>
+                <label for="screenshot-size">Screenshot size</label>
                 <span class="help-tip">
-                  <button type="button" class="help-btn" aria-label="Help for screenshot height" aria-describedby="help-screenshot-height">?</button>
-                  <span id="help-screenshot-height" class="help-tip-text" role="tooltip">Scale screenshots to this height in pixels and keep the aspect ratio. Leave this blank for the native video height.</span>
+                  <button type="button" class="help-btn" aria-label="Help for screenshot size" aria-describedby="help-screenshot-size">?</button>
+                  <span id="help-screenshot-size" class="help-tip-text" role="tooltip">Scale screenshots down to this width and keep the aspect ratio. A frame that is already narrower stays at its native size. The default is regular.</span>
                 </span>
               </div>
-              <input id="screenshot-height" name="screenshotHeight" type="number" min="1" placeholder="Native height" />
+              <select id="screenshot-size" name="screenshotSize">
+                <option value="big">big (up to 1080 pixels wide)</option>
+                <option value="regular" selected>regular (up to 640 pixels wide)</option>
+                <option value="small">small (up to 566 pixels wide)</option>
+              </select>
             </div>
             <div class="config-field">
               <div class="config-label-row">
                 <label for="jpeg-quality">JPEG quality</label>
                 <span class="help-tip">
                   <button type="button" class="help-btn" aria-label="Help for JPEG quality" aria-describedby="help-jpeg-quality">?</button>
-                  <span id="help-jpeg-quality" class="help-tip-text" role="tooltip">Screenshot encoding quality from 0.10 to 1.00. Higher values look sharper and make larger files. The default is 0.85.</span>
+                  <span id="help-jpeg-quality" class="help-tip-text" role="tooltip">Screenshot encoding quality from 0.10 to 1.00. Higher values look sharper and make larger files. The default is 0.85. The label shows an estimated JPEG size for the current screenshot size.</span>
                 </span>
-                <span id="jpeg-quality-value">0.85</span>
+                <span id="jpeg-quality-value">0.85 (~29 KB/shot)</span>
               </div>
               <input id="jpeg-quality" name="jpegQuality" type="range" min="0.1" max="1" step="0.05" value="0.85" />
             </div>
@@ -348,7 +352,7 @@
             <div class="config-actions">
               <span class="help-tip">
                 <button type="submit" aria-describedby="help-user-save">Save</button>
-                <span id="help-user-save" class="help-tip-text" role="tooltip">Save the Mastodon settings, screenshot height, JPEG quality, and emcees.</span>
+                <span id="help-user-save" class="help-tip-text" role="tooltip">Save the Mastodon settings, screenshot size, JPEG quality, and emcees.</span>
               </span>
               <span class="help-tip">
                 <button type="button" id="user-test-connection" aria-describedby="help-user-test">Test connection</button>
@@ -413,8 +417,14 @@
       <div id="share-overlay" class="help-overlay hidden">
         <div class="help-card" role="dialog" aria-modal="true" aria-labelledby="share-title">
           <h2 id="share-title">Share movie configuration</h2>
-          <p>This post uses #monsterodeon and versioned key: value lines so another Monsterodeon page can import it.</p>
-          <textarea id="share-text" rows="12" readonly></textarea>
+          <p>Copy puts the title and body on the clipboard. Post publishes them to your Mastodon account.</p>
+          <label class="share-field">Title
+            <input id="share-warning" type="text" />
+          </label>
+          <label class="share-field">Body
+            <textarea id="share-text" rows="6"></textarea>
+          </label>
+          <p id="share-count" class="config-status"></p>
           <p id="share-status" class="config-status"></p>
           <div class="config-actions">
             <button type="button" id="share-copy">Copy</button>

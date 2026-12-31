@@ -15,7 +15,7 @@ export const DEFAULT_CONFIG = {
   videoName: "",
   captureKey: "c",
   resyncKey: "r",
-  screenshotHeight: "",
+  screenshotSize: "regular",
   jpegQuality: 0.85,
   mastodonServer: "",
   accessToken: "",
@@ -97,6 +97,9 @@ export function loadAppState() {
     delete config.movies;
     delete config.activeMovieId;
     delete config.username;
+    delete config.screenshotHeight;
+    config.screenshotSize = migrateScreenshotSize(saved);
+    delete config.screenshotSizeNames;
     return { config, movies, activeMovieId };
   } catch {
     return { config: { ...DEFAULT_CONFIG }, movies: [], activeMovieId: null };
@@ -112,7 +115,47 @@ export function saveAppState({ config, movies, activeMovieId }) {
     activeMovieId,
   };
   delete saved.username;
+  delete saved.screenshotHeight;
+  saved.screenshotSize = normalizeScreenshotSize(saved.screenshotSize);
+  saved.screenshotSizeNames = 2;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+}
+
+export const SCREENSHOT_SIZES = {
+  big: 1080,
+  regular: 640,
+  small: 566,
+};
+
+/** Unknown or blank screenshot sizes fall back to regular. */
+export function normalizeScreenshotSize(value) {
+  return Object.hasOwn(SCREENSHOT_SIZES, value) ? value : "regular";
+}
+
+/**
+ * Earlier saves used small for 640 pixels and very-small for 566 pixels.
+ * Those names are rewritten once. Later saves keep small at 566 pixels.
+ */
+export function migrateScreenshotSize(saved) {
+  if (saved?.screenshotSizeNames === 2) return normalizeScreenshotSize(saved.screenshotSize);
+  if (saved?.screenshotSize === "very-small") return "small";
+  if (saved?.screenshotSize === "big") return "big";
+  return "regular";
+}
+
+/**
+ * Width and height for a captured frame. The image is scaled down to the
+ * selected maximum width and is never scaled up.
+ */
+export function screenshotOutputSize(nativeWidth, nativeHeight, size) {
+  const width = Math.max(1, Math.round(Number(nativeWidth) || 1));
+  const height = Math.max(1, Math.round(Number(nativeHeight) || 1));
+  const maxWidth = SCREENSHOT_SIZES[normalizeScreenshotSize(size)];
+  if (width <= maxWidth) return { width, height };
+  return {
+    width: maxWidth,
+    height: Math.max(1, Math.round((height / width) * maxWidth)),
+  };
 }
 
 export function findMovieByName(movies, name, exceptId = null) {

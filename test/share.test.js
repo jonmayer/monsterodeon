@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   formatMovieShare,
+  formatMovieShareWarning,
   htmlToPlainText,
   parseMovieShare,
 } from "../src/share.js";
@@ -23,23 +24,34 @@ const movie = {
 };
 
 describe("formatMovieShare", () => {
-  it("writes a version 1 #monsterodeon post a person can read", () => {
+  it("writes a content warning title and a version 1 body", () => {
     const text = formatMovieShare(movie);
 
-    assert.match(text, /^#monsterodeon\n/);
+    assert.equal(formatMovieShareWarning(movie), "#monsterodeon configuration for \"Flower\"");
     assert.match(text, /^version: 1$/m);
     assert.match(text, /^videoName: Flower$/m);
     assert.match(text, /^videoUrl: https:\/\/interactive-examples\.mdn\.mozilla\.net\/media\/cc0-videos\/flower\.mp4$/m);
-    assert.match(text, /^postHashtags: #monsterdon$/m);
+    assert.match(text, /^postHashtags: monsterdon$/m);
     assert.match(text, /^followedHashtag: monsterdon$/m);
     assert.match(text, /^visibility: unlisted$/m);
     assert.match(text, /^sensitive: true$/m);
     assert.match(text, /^contentWarning: bright colors$/m);
   });
 
+  it("writes the sample video URL when the movie URL is blank", () => {
+    const text = formatMovieShare({ ...movie, videoUrl: "" });
+    assert.match(text, /^videoUrl: https:\/\/interactive-examples\.mdn\.mozilla\.net\/media\/cc0-videos\/flower\.mp4$/m);
+  });
+
   it("strips a leading # from the followed hashtag", () => {
     const text = formatMovieShare({ ...movie, followedHashtag: "#Monsterdon" });
     assert.match(text, /^followedHashtag: Monsterdon$/m);
+  });
+
+  it("strips # from posting hashtags so the share body is not tagged", () => {
+    const text = formatMovieShare({ ...movie, postHashtags: "#monsterdon, #Other" });
+    assert.match(text, /^postHashtags: monsterdon, Other$/m);
+    assert.equal(text.includes("#monsterdon"), false);
   });
 });
 
@@ -48,7 +60,7 @@ describe("parseMovieShare", () => {
     assert.deepEqual(parseMovieShare(formatMovieShare(movie)), {
       videoName: "Flower",
       videoUrl: movie.videoUrl,
-      postHashtags: "#monsterdon",
+      postHashtags: "monsterdon",
       followedHashtag: "monsterdon",
       visibility: "unlisted",
       sensitive: true,
@@ -83,9 +95,10 @@ describe("parseMovieShare", () => {
     assert.equal(parsed.contentWarning, "bright colors");
   });
 
-  it("accepts keys in any letter case and sensitive values such as yes", () => {
+  it("ignores any text before the version line", () => {
     const parsed = parseMovieShare(`
-#Monsterodeon
+#monsterodeon configuration for Night Feature
+A note the emcee added.
 VERSION: 1
 VideoName: Night Feature
 VideoUrl: https://example.test/night.mp4
@@ -100,20 +113,25 @@ Sensitive: yes
   });
 
   it("falls back to public when visibility is missing or unknown", () => {
-    const parsed = parseMovieShare("#monsterodeon\nversion: 1\nvideoName: Flower\nvisibility: friends\n");
+    const parsed = parseMovieShare("version: 1\nvideoName: Flower\nvisibility: friends\n");
     assert.equal(parsed.visibility, "public");
   });
 
-  it("rejects a post without the #monsterodeon hashtag", () => {
-    assert.equal(parseMovieShare("version: 1\nvideoName: Flower\n"), null);
+  it("parses a body that starts at the version line", () => {
+    const parsed = parseMovieShare("version: 1\nvideoName: Flower\n");
+    assert.equal(parsed.videoName, "Flower");
   });
 
   it("rejects a share whose version is not 1", () => {
-    assert.equal(parseMovieShare("#monsterodeon\nversion: 2\nvideoName: Flower\n"), null);
+    assert.equal(parseMovieShare("version: 2\nvideoName: Flower\n"), null);
   });
 
   it("rejects a share with no video name", () => {
-    assert.equal(parseMovieShare("#monsterodeon\nversion: 1\nvideoName:\n"), null);
+    assert.equal(parseMovieShare("version: 1\nvideoName:\n"), null);
+  });
+
+  it("rejects a post with no version line", () => {
+    assert.equal(parseMovieShare("#monsterodeon\nvideoName: Flower\n"), null);
   });
 });
 

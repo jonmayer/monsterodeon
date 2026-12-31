@@ -16,6 +16,7 @@ import {
   movieLabel,
   NEW_MOVIE_VALUE,
   saveAppState,
+  screenshotOutputSize,
 } from "./config.js";
 import { LiveFeed } from "./feed.js";
 import {
@@ -25,9 +26,16 @@ import {
   publishStatus,
   verifyConnection,
 } from "./mastodon.js";
+import {
+  estimateJpegBytes,
+  formatJpegShotSize,
+  measureJpegTable,
+  qualityKey,
+} from "./jpeg-estimate.js";
 import { formatSkew, formatTimestamp, Player, testVideoPlayable } from "./player.js";
 import {
   formatMovieShare,
+  formatMovieShareWarning,
   htmlToPlainText,
   parseEmceeList,
   parseMovieShare,
@@ -102,7 +110,9 @@ const els = {
   emceeImport: document.querySelector("#emcee-import"),
   emceeClose: document.querySelector("#emcee-close"),
   shareOverlay: document.querySelector("#share-overlay"),
+  shareWarning: document.querySelector("#share-warning"),
   shareText: document.querySelector("#share-text"),
+  shareCount: document.querySelector("#share-count"),
   shareStatus: document.querySelector("#share-status"),
   shareCopy: document.querySelector("#share-copy"),
   sharePublish: document.querySelector("#share-publish"),
@@ -156,6 +166,7 @@ function showView() {
   els.playerView.classList.toggle("hidden", configRoute);
   els.configView.classList.toggle("hidden", !configRoute);
   if (!configRoute && helpOpen()) closeTokenHelp();
+  if (configRoute) refreshJpegEstimates();
 }
 
 function setSectionStatus(statusEl, message, kind = "") {
@@ -174,11 +185,33 @@ function fillConfigForm(form) {
   if (form === els.movieConfigForm) fillScheduleFields(state.config);
 }
 
-/** Show the slider's current JPEG quality beside the label. */
-function updateJpegQualityLabel() {
+let jpegEstimateTable = null;
+
+function currentScreenshotSize() {
+  return els.userConfigForm.elements.screenshotSize?.value || "regular";
+}
+
+function currentJpegQuality() {
   const field = els.userConfigForm.elements.jpegQuality;
-  const quality = Math.min(1, Math.max(0.1, Number(field.value || 0.85)));
-  els.jpegQualityValue.textContent = quality.toFixed(2);
+  return qualityKey(field?.value || 0.85);
+}
+
+function jpegBytesFor(size, quality) {
+  const key = qualityKey(quality);
+  if (jpegEstimateTable?.[size]?.[key]) return jpegEstimateTable[size][key];
+  return estimateJpegBytes(size, key, els.video.videoWidth, els.video.videoHeight);
+}
+
+/** Show the slider quality and the estimated JPEG size beside the label. */
+function updateJpegQualityLabel() {
+  const quality = currentJpegQuality();
+  const bytes = jpegBytesFor(currentScreenshotSize(), quality);
+  els.jpegQualityValue.textContent = `${quality} (${formatJpegShotSize(bytes)})`;
+}
+
+async function refreshJpegEstimates() {
+  jpegEstimateTable = await measureJpegTable(els.video);
+  updateJpegQualityLabel();
 }
 
 function fillAllConfigForms() {
@@ -554,13 +587,29 @@ function openShare() {
     return;
   }
   state.shareIdempotencyKey = crypto.randomUUID();
+  els.shareWarning.value = formatMovieShareWarning(draft);
   els.shareText.value = formatMovieShare(draft);
+  updateShareCount();
   els.shareStatus.textContent = hasMastodonConfig(state.config)
     ? ""
     : "Save Mastodon server and access token before posting.";
   els.sharePublish.disabled = false;
   els.shareOverlay.classList.remove("hidden");
-  els.shareCopy.focus();
+  els.shareWarning.focus();
+}
+
+function sharePostLength() {
+  return els.shareWarning.value.length + els.shareText.value.length;
+}
+
+function updateShareCount() {
+  els.shareCount.textContent = `${sharePostLength()} / ${state.maxChars}`;
+}
+
+function shareCopyText() {
+  const warning = els.shareWarning.value.trim();
+  const body = els.shareText.value.trim();
+  return warning ? `${warning}\n\n${body}` : body;
 }
 
 function closeShare() {
@@ -587,7 +636,9 @@ function importSharedMovie(movie) {
 function statusHasShareTag(status) {
   const tags = status.tags || [];
   if (tags.some((tag) => String(tag.name || "").toLowerCase() === SHARE_HASHTAG)) return true;
-  return htmlToPlainText(status.content).toLowerCase().includes(`#${SHARE_HASHTAG}`);
+  const warning = String(status.spoilerText || "").toLowerCase();
+  const body = htmlToPlainText(status.content).toLowerCase();
+  return warning.includes(`#${SHARE_HASHTAG}`) || body.includes(`#${SHARE_HASHTAG}`);
 }
 
 function closeEmceePoll() {
@@ -748,8 +799,8 @@ function openCompose(mode, capture = null) {
 }
 
 /**
- * Copy the current frame, scale it if a height is configured, and open
- * the text-plus-image composer. Playback is left running.
+ * Copy the current frame, scale it down to the chosen screenshot width,
+ * and open the text-plus-image composer. Playback is left running.
  */
 function captureFrame() {
   if (overlayOpen()) return;
@@ -776,15 +827,10 @@ function captureFrame() {
     return;
   }
 
-  const targetHeight = Number(state.config.screenshotHeight);
+  const output = screenshotOutputSize(source.width, source.height, state.config.screenshotSize);
   const canvas = document.createElement("canvas");
-  if (Number.isFinite(targetHeight) && targetHeight > 0) {
-    canvas.height = Math.round(targetHeight);
-    canvas.width = Math.max(1, Math.round((source.width / source.height) * canvas.height));
-  } else {
-    canvas.width = source.width;
-    canvas.height = source.height;
-  }
+  canvas.width = output.width;
+  canvas.height = output.height;
   canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
 
   const quality = Math.min(1, Math.max(0.1, Number(state.config.jpegQuality) || 0.85));
@@ -1080,6 +1126,10 @@ els.movieConfigForm.addEventListener("submit", async (event) => {
 });
 
 els.userConfigForm.elements.jpegQuality.addEventListener("input", updateJpegQualityLabel);
+els.userConfigForm.elements.screenshotSize.addEventListener("change", updateJpegQualityLabel);
+els.video.addEventListener("loadeddata", () => {
+  refreshJpegEstimates();
+});
 
 els.userConfigForm.addEventListener("submit", async (event) => {
   event.preventDefault();
@@ -1097,21 +1147,29 @@ els.shareOverlay.addEventListener("click", (event) => {
 });
 els.shareCopy.addEventListener("click", async () => {
   try {
-    await navigator.clipboard.writeText(els.shareText.value);
+    await navigator.clipboard.writeText(shareCopyText());
     els.shareStatus.textContent = "Copied.";
   } catch {
     els.shareText.select();
     els.shareStatus.textContent = "Copy failed. Select the text and copy it manually.";
   }
 });
+els.shareWarning.addEventListener("input", updateShareCount);
+els.shareText.addEventListener("input", updateShareCount);
 els.sharePublish.addEventListener("click", async () => {
   if (!hasMastodonConfig(state.config)) {
     els.shareStatus.textContent = "Save Mastodon server and access token before posting.";
     return;
   }
   const text = els.shareText.value.trim();
-  if (text.length > state.maxChars) {
-    els.shareStatus.textContent = `Share is ${text.length} characters; limit is ${state.maxChars}.`;
+  const spoilerText = els.shareWarning.value.trim();
+  const length = spoilerText.length + text.length;
+  if (!text) {
+    els.shareStatus.textContent = "Enter the movie configuration before posting.";
+    return;
+  }
+  if (length > state.maxChars) {
+    els.shareStatus.textContent = `Share is ${length} characters; limit is ${state.maxChars}.`;
     return;
   }
   els.sharePublish.disabled = true;
@@ -1121,7 +1179,7 @@ els.sharePublish.addEventListener("click", async () => {
       text,
       visibility: readConfigSection(els.movieConfigForm).visibility,
       sensitive: false,
-      spoilerText: "",
+      spoilerText,
       idempotencyKey: state.shareIdempotencyKey,
     });
     els.shareStatus.textContent = status.url ? `Posted: ${status.url}` : "Posted.";

@@ -6,6 +6,7 @@
   can parse it. version lets a later release change the format.
 */
 
+import { SAMPLE_VIDEO_URL } from "./config.js";
 import { formatZonedStart, parseSharedStart, parseStartAt } from "./time.js";
 
 export const SHARE_VERSION = 1;
@@ -25,15 +26,19 @@ const SHARE_KEYS = [
   "startAt",
 ];
 
-/** Build the pre-formatted post shown by the Share button. */
+/** Default title for a shared movie configuration. */
+export function formatMovieShareWarning(movie) {
+  const name = String(movie.videoName || "").trim();
+  return `#${SHARE_HASHTAG} configuration for "${name}"`;
+}
+
+/** Build the key-value body shown by the Share button. */
 export function formatMovieShare(movie) {
   const lines = [
-    `#${SHARE_HASHTAG}`,
-    "",
     `version: ${SHARE_VERSION}`,
     `videoName: ${String(movie.videoName || "").trim()}`,
-    `videoUrl: ${String(movie.videoUrl || "").trim()}`,
-    `postHashtags: ${String(movie.postHashtags || "").trim()}`,
+    `videoUrl: ${String(movie.videoUrl || "").trim() || SAMPLE_VIDEO_URL}`,
+    `postHashtags: ${String(movie.postHashtags || "").trim().replace(/#/g, "")}`,
     `followedHashtag: ${String(movie.followedHashtag || "").trim().replace(/^#/, "")}`,
     `visibility: ${movie.visibility || "public"}`,
     `sensitive: ${movie.sensitive ? "true" : "false"}`,
@@ -77,10 +82,12 @@ function parseBoolean(value) {
  */
 export function parseMovieShare(text) {
   const plain = String(text || "");
-  if (!/(^|\s)#monsterodeon\b/i.test(plain)) return null;
+  const lines = plain.split(/\r?\n/);
+  const versionIndex = lines.findIndex((line) => /^\s*version\s*:/i.test(line));
+  if (versionIndex < 0) return null;
 
   const fields = {};
-  for (const line of plain.split(/\r?\n/)) {
+  for (const line of lines.slice(versionIndex)) {
     const match = line.match(/^\s*([A-Za-z][A-Za-z0-9]*)\s*:\s*(.*)$/);
     if (!match) continue;
     const key = SHARE_KEYS.find((item) => item.toLowerCase() === match[1].toLowerCase());
