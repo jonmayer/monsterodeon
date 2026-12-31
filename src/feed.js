@@ -139,13 +139,18 @@ export class LiveFeed {
     article.className = "feed-post";
     article.dataset.id = status.id;
     const account = current.account || {};
-    article.innerHTML = `
-      <header>
-        <span>${account.displayName || account.username || "unknown"} · @${account.acct || ""}</span>
-        <time>${postTime(current.createdAt)}</time>
-      </header>
-      <div class="content">${sanitizeStatusHtml(current.content)}</div>
-    `;
+    const header = document.createElement("header");
+    const name = document.createElement("span");
+    const displayName = account.displayName || account.username || "unknown";
+    name.textContent = `${displayName} · @${account.acct || ""}`;
+    const time = document.createElement("time");
+    time.textContent = postTime(current.createdAt);
+    header.append(name, time);
+
+    const content = document.createElement("div");
+    content.className = "content";
+    content.innerHTML = sanitizeStatusHtml(current.content);
+    article.append(header, content);
     for (const media of current.mediaAttachments || []) {
       const src = media.previewUrl || media.url;
       if (!src) continue;

@@ -191,16 +191,12 @@
                 <label for="schedule-date">Start time</label>
                 <span class="help-tip">
                   <button type="button" class="help-btn" aria-label="Help for start time" aria-describedby="help-start-time">?</button>
-                  <span id="help-start-time" class="help-tip-text" role="tooltip">The date and clock time when the movie should start, including seconds. Arm schedule begins the countdown. This tab must stay open until playback starts.</span>
+                  <span id="help-start-time" class="help-tip-text" role="tooltip">The date and time when the movie should start. Type an am/pm time such as 9:00pm or 9pm, or a 24-hour time such as 2100 or 21:00. The movie starts on that minute. Arm schedule begins the countdown. This tab must stay open until playback starts.</span>
                 </span>
               </div>
               <div class="start-time-row">
                 <input type="date" id="schedule-date" />
-                <input type="number" id="schedule-hour" min="0" max="23" inputmode="numeric" placeholder="HH" aria-label="Start hour" />
-                <span aria-hidden="true">:</span>
-                <input type="number" id="schedule-minute" min="0" max="59" inputmode="numeric" placeholder="MM" aria-label="Start minute" />
-                <span aria-hidden="true">:</span>
-                <input type="number" id="schedule-second" min="0" max="59" inputmode="numeric" placeholder="SS" aria-label="Start second" />
+                <input type="text" id="schedule-time" placeholder="HH:MM pm" aria-label="Start time" autocomplete="off" spellcheck="false" />
               </div>
             </div>
             <div class="config-field">
@@ -333,7 +329,7 @@
                 <label for="jpeg-quality">JPEG quality</label>
                 <span class="help-tip">
                   <button type="button" class="help-btn" aria-label="Help for JPEG quality" aria-describedby="help-jpeg-quality">?</button>
-                  <span id="help-jpeg-quality" class="help-tip-text" role="tooltip">Screenshot encoding quality from 0.10 to 1.00. Higher values look sharper and make larger files. The default is 0.85. The label shows an estimated JPEG size for the current screenshot size.</span>
+                  <span id="help-jpeg-quality" class="help-tip-text" role="tooltip">Screenshot encoding quality from 0.10 to 1.00. Higher values look sharper and make larger files. The default is 0.85. The label shows an approximate JPEG size for the current screenshot size.</span>
                 </span>
                 <span id="jpeg-quality-value">0.85 (~29 KB/shot)</span>
               </div>

@@ -32,26 +32,46 @@ export function formatMovieShareWarning(movie) {
   return `#${SHARE_HASHTAG} configuration for "${name}"`;
 }
 
+/** Remove # so a share body does not create extra Mastodon tags. */
+function stripShareHashes(value) {
+  return String(value || "").trim().replace(/#/g, "");
+}
+
+/** Put a leading # back on one hashtag value. */
+function restoreHashtag(value) {
+  const tag = stripShareHashes(value);
+  return tag ? `#${tag}` : "";
+}
+
+/** Put a leading # back on each posting hashtag. */
+function restoreHashtagList(value) {
+  return String(value || "")
+    .split(/[\s,]+/)
+    .map((tag) => restoreHashtag(tag))
+    .filter(Boolean)
+    .join(" ");
+}
+
 /** Build the key-value body shown by the Share button. */
 export function formatMovieShare(movie) {
   const lines = [
     `version: ${SHARE_VERSION}`,
-    `videoName: ${String(movie.videoName || "").trim()}`,
-    `videoUrl: ${String(movie.videoUrl || "").trim() || SAMPLE_VIDEO_URL}`,
-    `postHashtags: ${String(movie.postHashtags || "").trim().replace(/#/g, "")}`,
-    `followedHashtag: ${String(movie.followedHashtag || "").trim().replace(/^#/, "")}`,
-    `visibility: ${movie.visibility || "public"}`,
+    `videoName: ${stripShareHashes(movie.videoName)}`,
+    `videoUrl: ${stripShareHashes(String(movie.videoUrl || "").trim() || SAMPLE_VIDEO_URL)}`,
+    `postHashtags: ${stripShareHashes(movie.postHashtags)}`,
+    `followedHashtag: ${stripShareHashes(movie.followedHashtag)}`,
+    `visibility: ${stripShareHashes(movie.visibility || "public")}`,
     `sensitive: ${movie.sensitive ? "true" : "false"}`,
-    `contentWarning: ${String(movie.contentWarning || "").trim()}`,
+    `contentWarning: ${stripShareHashes(movie.contentWarning)}`,
   ];
 
   const startMs = parseStartAt(movie.startAt);
-  const timeZone = String(movie.timeZone || "").trim();
+  const timeZone = stripShareHashes(movie.timeZone);
   if (startMs !== null && timeZone) {
     const local = formatZonedStart(startMs, timeZone);
-    lines.push(`startTime: ${local.date} ${local.time}`);
+    lines.push(`startTime: ${stripShareHashes(`${local.date} ${local.time}`)}`);
     lines.push(`timeZone: ${timeZone}`);
-    lines.push(`startAt: ${new Date(startMs).toISOString()}`);
+    lines.push(`startAt: ${stripShareHashes(new Date(startMs).toISOString())}`);
   }
 
   return lines.join("\n");
@@ -105,8 +125,8 @@ export function parseMovieShare(text) {
   return {
     videoName,
     videoUrl: fields.videoUrl || "",
-    postHashtags: fields.postHashtags || "",
-    followedHashtag: String(fields.followedHashtag || "").replace(/^#/, ""),
+    postHashtags: restoreHashtagList(fields.postHashtags),
+    followedHashtag: restoreHashtag(fields.followedHashtag),
     visibility,
     sensitive: parseBoolean(fields.sensitive),
     contentWarning: fields.contentWarning || "",

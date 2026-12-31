@@ -32,9 +32,7 @@ describe("jpeg estimates", () => {
     assert.equal(regular < big, true);
   });
 
-  it("scales the estimate down when the movie is narrower than the size limit", () => {
-    const capped = estimateJpegBytes("big", 0.85);
-    const native = estimateJpegBytes("big", 0.85, 960, 540);
-    assert.equal(native < capped, true);
+  it("uses the precomputed regular estimate for the default quality", () => {
+    assert.equal(formatJpegShotSize(estimateJpegBytes("regular", 0.85)), "~29 KB/shot");
   });
 });

@@ -102,16 +102,62 @@ export function zonedWallTimeToUtcMs(wanted, timeZone) {
   return partsMatch(utcMsToZonedParts(utc, timeZone), wanted) ? utc : null;
 }
 
-/** Format an instant as YYYY-MM-DD and HH:MM:SS in one zone. */
+/** Format an instant as YYYY-MM-DD and HH:MM in one zone. */
 export function formatZonedStart(ms, timeZone) {
   const parts = utcMsToZonedParts(ms, timeZone);
   return {
     date: `${parts.year}-${pad(parts.month)}-${pad(parts.day)}`,
-    time: `${pad(parts.hour)}:${pad(parts.minute)}:${pad(parts.second)}`,
+    time: `${pad(parts.hour)}:${pad(parts.minute)}`,
     hour: pad(parts.hour),
     minute: pad(parts.minute),
     second: pad(parts.second),
   };
+}
+
+/**
+ * Parse a typed clock time. Accepts am/pm times such as "9:00pm" and
+ * "9pm", and 24-hour times such as "2100" and "21:00".
+ * Returns null when the text is not a usable hour and minute.
+ */
+export function parseClockTime(value) {
+  const text = String(value || "").trim().toLowerCase().replace(/\./g, "");
+  if (!text) return null;
+
+  const ampm = text.match(/^(\d{1,2})(?::(\d{2}))?\s*([ap])m$/);
+  if (ampm) {
+    let hour = Number(ampm[1]);
+    const minute = ampm[2] === undefined ? 0 : Number(ampm[2]);
+    if (hour < 1 || hour > 12 || minute > 59) return null;
+    if (ampm[3] === "a") hour = hour === 12 ? 0 : hour;
+    else hour = hour === 12 ? 12 : hour + 12;
+    return { hour, minute };
+  }
+
+  const colon = text.match(/^(\d{1,2}):(\d{2})$/);
+  if (colon) {
+    const hour = Number(colon[1]);
+    const minute = Number(colon[2]);
+    if (hour > 23 || minute > 59) return null;
+    return { hour, minute };
+  }
+
+  const compact = text.match(/^(\d{3,4})$/);
+  if (compact) {
+    const digits = compact[1].padStart(4, "0");
+    const hour = Number(digits.slice(0, 2));
+    const minute = Number(digits.slice(2));
+    if (hour > 23 || minute > 59) return null;
+    return { hour, minute };
+  }
+
+  return null;
+}
+
+/** Show a clock time as "9:00 pm", matching the start-time field hint. */
+export function formatClockTime(hour, minute) {
+  const suffix = hour >= 12 ? "pm" : "am";
+  const hour12 = hour % 12 === 0 ? 12 : hour % 12;
+  return `${hour12}:${pad(minute)} ${suffix}`;
 }
 
 /** Short offset label such as UTC-08:00 for the chosen zone and date. */

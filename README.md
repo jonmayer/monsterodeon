@@ -33,16 +33,16 @@ Movie Configuration:
 
 - Saved movie selector, including **New movie...**, plus Delete
 - Video name and URL
-- Start time as separate date, hour, minute, and second fields, plus a time zone. One button arms a disarmed movie and disarms an armed movie, and the configuration screen stays open.
+- Start time as a date field and one time field, plus a time zone. The time field accepts am/pm times such as `9:00pm` and `9pm`, and 24-hour times such as `2100` and `21:00`. Movies start on a minute boundary. One button arms a disarmed movie and disarms an armed movie, and the configuration screen stays open.
 - Posting hashtags and the followed hashtag
 - Default visibility, sensitive flag, and content warning
 - Test connection checks that the movie URL is playable
-- Share opens an editable post. The title defaults to `#monsterodeon configuration for` the video name in quotes. The body starts at `version: 1` and lists the movie settings, including the start time and time zone. Post publishes the edited title and body to the user's own account. Import reads the body from the `version:` line onward, so the title can say anything.
+- Share opens an editable post. The title defaults to `#monsterodeon configuration for` the video name in quotes. The body starts at `version: 1` and lists the movie settings, including the start time and time zone. `#` is removed from every body value so those lines do not create extra tags. Post publishes the edited title and body to the user's own account. Import reads the body from the `version:` line onward, so the title can say anything, and puts `#` back on the hashtag fields.
 
 User Configuration:
 
 - Mastodon server and access token
-- Screenshot size and JPEG quality. Screenshot size is big (up to 1080 pixels wide), regular (up to 640 pixels wide), or small (up to 566 pixels wide). The default is regular. A narrower frame stays at its native size. The quality label estimates the JPEG size for the current screenshot size.
+- Screenshot size and JPEG quality. Screenshot size is big (up to 1080 pixels wide), regular (up to 640 pixels wide), or small (up to 566 pixels wide). The default is regular. A narrower frame stays at its native size. The quality label shows an approximate JPEG size for the current screenshot size.
 - Emcees: Mastodon accounts whose recent posts can be scanned for `#monsterodeon` movie shares.
 - Test connection checks that the access token can talk to the Mastodon server
 - Poll Emcees scans those recent posts and lists the movie configurations it finds. Select the ones to import, then click Import. A saved movie with the same video name is left unchanged. An imported start time is converted to this browser's time zone, and the movie still starts at the same moment the emcee chose.

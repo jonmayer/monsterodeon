@@ -1,21 +1,15 @@
 /*
   JPEG size estimates for the screenshot size and quality controls.
 
-  The reference table was measured in Chrome from the sample flower movie,
-  scaled to each size's 16:9 maximum. A loaded movie is measured directly,
-  because JPEG size depends on the frame as well as the settings.
+  The table was measured in Chrome from the sample flower movie, scaled
+  to each size's 16:9 maximum. These are approximations: JPEG size also
+  depends on the frame being captured.
 */
 
-import { SCREENSHOT_SIZES, screenshotOutputSize } from "./config.js";
+import { SCREENSHOT_SIZES } from "./config.js";
 
 export const JPEG_QUALITIES = [];
 for (let step = 10; step <= 100; step += 5) JPEG_QUALITIES.push((step / 100).toFixed(2));
-
-const REFERENCE_PIXELS = {
-  big: 1080 * 608,
-  regular: 640 * 360,
-  small: 566 * 318,
-};
 
 /** Byte counts measured at each quality, keyed by screenshot size. */
 export const REFERENCE_JPEG_BYTES = {
@@ -49,63 +43,9 @@ export function formatJpegShotSize(bytes) {
   return `~${kb} KB/shot`;
 }
 
-/**
- * Estimate bytes for one size and quality. When the movie's native size is
- * known, the reference measurement is scaled to the capture's pixel count.
- */
-export function estimateJpegBytes(size, quality, nativeWidth, nativeHeight) {
+/** Look up the precomputed estimate for one screenshot size and quality. */
+export function estimateJpegBytes(size, quality) {
   const key = qualityKey(quality);
   const normalized = Object.hasOwn(SCREENSHOT_SIZES, size) ? size : "regular";
-  const reference = REFERENCE_JPEG_BYTES[normalized][key];
-  const width = Number(nativeWidth);
-  const height = Number(nativeHeight);
-  if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) {
-    return reference;
-  }
-  const output = screenshotOutputSize(width, height, normalized);
-  return Math.max(1, Math.round(reference * ((output.width * output.height) / REFERENCE_PIXELS[normalized])));
-}
-
-function canvasBlob(canvas, quality) {
-  return new Promise((resolve, reject) => {
-    canvas.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error("Could not encode the estimate."))),
-      "image/jpeg",
-      Number(quality),
-    );
-  });
-}
-
-/**
- * Measure every size and quality from the current video frame.
- * Returns null when no frame can be read.
- */
-export async function measureJpegTable(video) {
-  if (!video?.videoWidth || !video?.videoHeight) return null;
-
-  const source = document.createElement("canvas");
-  source.width = video.videoWidth;
-  source.height = video.videoHeight;
-  const sourceCtx = source.getContext("2d");
-  try {
-    sourceCtx.drawImage(video, 0, 0, source.width, source.height);
-    sourceCtx.getImageData(0, 0, 1, 1);
-  } catch {
-    return null;
-  }
-
-  const table = {};
-  for (const size of Object.keys(SCREENSHOT_SIZES)) {
-    const output = screenshotOutputSize(source.width, source.height, size);
-    const canvas = document.createElement("canvas");
-    canvas.width = output.width;
-    canvas.height = output.height;
-    canvas.getContext("2d").drawImage(source, 0, 0, canvas.width, canvas.height);
-    table[size] = {};
-    for (const quality of JPEG_QUALITIES) {
-      const blob = await canvasBlob(canvas, quality);
-      table[size][quality] = blob.size;
-    }
-  }
-  return table;
+  return REFERENCE_JPEG_BYTES[normalized][key];
 }

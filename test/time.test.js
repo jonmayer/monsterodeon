@@ -7,8 +7,10 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   defaultTimeZone,
+  formatClockTime,
   formatZonedStart,
   localTimeZone,
+  parseClockTime,
   parseSharedStart,
   zonedWallTimeToUtcMs,
 } from "../src/time.js";
@@ -38,7 +40,7 @@ describe("zonedWallTimeToUtcMs", () => {
     const ms = Date.parse("2026-12-31T01:00:00.000Z");
     assert.deepEqual(formatZonedStart(ms, "America/Los_Angeles"), {
       date: "2026-12-30",
-      time: "17:00:00",
+      time: "17:00",
       hour: "17",
       minute: "00",
       second: "00",
@@ -56,6 +58,37 @@ describe("zonedWallTimeToUtcMs", () => {
     }, "America/New_York");
 
     assert.equal(ms, null);
+  });
+});
+
+describe("parseClockTime", () => {
+  it("reads am/pm times with or without minutes", () => {
+    assert.deepEqual(parseClockTime("9:00pm"), { hour: 21, minute: 0 });
+    assert.deepEqual(parseClockTime("9pm"), { hour: 21, minute: 0 });
+    assert.deepEqual(parseClockTime("9:00 pm"), { hour: 21, minute: 0 });
+    assert.deepEqual(parseClockTime("12:00am"), { hour: 0, minute: 0 });
+    assert.deepEqual(parseClockTime("12:30pm"), { hour: 12, minute: 30 });
+  });
+
+  it("reads 24-hour times with or without a colon", () => {
+    assert.deepEqual(parseClockTime("2100"), { hour: 21, minute: 0 });
+    assert.deepEqual(parseClockTime("21:00"), { hour: 21, minute: 0 });
+    assert.deepEqual(parseClockTime("0900"), { hour: 9, minute: 0 });
+    assert.deepEqual(parseClockTime("9:00"), { hour: 9, minute: 0 });
+  });
+
+  it("rejects times that are not a real hour and minute", () => {
+    assert.equal(parseClockTime(""), null);
+    assert.equal(parseClockTime("13pm"), null);
+    assert.equal(parseClockTime("24:00"), null);
+    assert.equal(parseClockTime("21:60"), null);
+    assert.equal(parseClockTime("2460"), null);
+  });
+
+  it("formats a saved start time with am or pm", () => {
+    assert.equal(formatClockTime(21, 0), "9:00 pm");
+    assert.equal(formatClockTime(0, 5), "12:05 am");
+    assert.equal(formatClockTime(12, 0), "12:00 pm");
   });
 });
 

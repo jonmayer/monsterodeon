@@ -29,7 +29,6 @@ import {
 import {
   estimateJpegBytes,
   formatJpegShotSize,
-  measureJpegTable,
   qualityKey,
 } from "./jpeg-estimate.js";
 import { formatSkew, formatTimestamp, Player, testVideoPlayable } from "./player.js";
@@ -43,10 +42,12 @@ import {
 } from "./share.js";
 import {
   defaultTimeZone,
+  formatClockTime,
   formatZoneOffset,
   formatZonedStart,
   listTimeZones,
   localTimeZone,
+  parseClockTime,
   parseStartAt,
   zonedWallTimeToUtcMs,
 } from "./time.js";
@@ -81,9 +82,7 @@ const els = {
   durationReadout: document.querySelector("#duration-readout"),
   skewReadout: document.querySelector("#skew-readout"),
   scheduleDate: document.querySelector("#schedule-date"),
-  scheduleHour: document.querySelector("#schedule-hour"),
-  scheduleMinute: document.querySelector("#schedule-minute"),
-  scheduleSecond: document.querySelector("#schedule-second"),
+  scheduleTime: document.querySelector("#schedule-time"),
   scheduleZone: document.querySelector("#schedule-zone"),
   scheduleZoneNote: document.querySelector("#schedule-zone-note"),
   scheduleBtn: document.querySelector("#schedule-btn"),
@@ -166,7 +165,6 @@ function showView() {
   els.playerView.classList.toggle("hidden", configRoute);
   els.configView.classList.toggle("hidden", !configRoute);
   if (!configRoute && helpOpen()) closeTokenHelp();
-  if (configRoute) refreshJpegEstimates();
 }
 
 function setSectionStatus(statusEl, message, kind = "") {
@@ -185,8 +183,6 @@ function fillConfigForm(form) {
   if (form === els.movieConfigForm) fillScheduleFields(state.config);
 }
 
-let jpegEstimateTable = null;
-
 function currentScreenshotSize() {
   return els.userConfigForm.elements.screenshotSize?.value || "regular";
 }
@@ -196,22 +192,11 @@ function currentJpegQuality() {
   return qualityKey(field?.value || 0.85);
 }
 
-function jpegBytesFor(size, quality) {
-  const key = qualityKey(quality);
-  if (jpegEstimateTable?.[size]?.[key]) return jpegEstimateTable[size][key];
-  return estimateJpegBytes(size, key, els.video.videoWidth, els.video.videoHeight);
-}
-
-/** Show the slider quality and the estimated JPEG size beside the label. */
+/** Show the slider quality and the approximate JPEG size beside the label. */
 function updateJpegQualityLabel() {
   const quality = currentJpegQuality();
-  const bytes = jpegBytesFor(currentScreenshotSize(), quality);
+  const bytes = estimateJpegBytes(currentScreenshotSize(), quality);
   els.jpegQualityValue.textContent = `${quality} (${formatJpegShotSize(bytes)})`;
-}
-
-async function refreshJpegEstimates() {
-  jpegEstimateTable = await measureJpegTable(els.video);
-  updateJpegQualityLabel();
 }
 
 function fillAllConfigForms() {
@@ -303,18 +288,14 @@ function fillScheduleFields(config) {
   const startMs = parseStartAt(config.startAt);
   if (startMs === null) {
     els.scheduleDate.value = "";
-    els.scheduleHour.value = "";
-    els.scheduleMinute.value = "";
-    els.scheduleSecond.value = "";
+    els.scheduleTime.value = "";
     updateScheduleZoneNote();
     return;
   }
 
   const parts = formatZonedStart(startMs, els.scheduleZone.value);
   els.scheduleDate.value = parts.date;
-  els.scheduleHour.value = parts.hour;
-  els.scheduleMinute.value = parts.minute;
-  els.scheduleSecond.value = parts.second;
+  els.scheduleTime.value = formatClockTime(Number(parts.hour), Number(parts.minute));
   updateScheduleZoneNote();
 }
 
@@ -324,16 +305,18 @@ function readScheduleFields() {
   const date = els.scheduleDate.value;
   if (!date) return { startAt: "", timeZone };
 
-  if (els.scheduleHour.value === "" || els.scheduleMinute.value === "") {
-    return { startAt: "", timeZone };
-  }
-  const hour = Number(els.scheduleHour.value);
-  const minute = Number(els.scheduleMinute.value);
-  const second = els.scheduleSecond.value === "" ? 0 : Number(els.scheduleSecond.value);
-  if (![hour, minute, second].every(Number.isInteger)) return { startAt: "", timeZone };
+  const clock = parseClockTime(els.scheduleTime.value);
+  if (!clock) return { startAt: "", timeZone };
 
   const [year, month, day] = date.split("-").map(Number);
-  const startMs = zonedWallTimeToUtcMs({ year, month, day, hour, minute, second }, timeZone);
+  const startMs = zonedWallTimeToUtcMs({
+    year,
+    month,
+    day,
+    hour: clock.hour,
+    minute: clock.minute,
+    second: 0,
+  }, timeZone);
   return {
     startAt: startMs === null ? "" : new Date(startMs).toISOString(),
     timeZone,
@@ -1018,7 +1001,7 @@ els.resyncBtn.addEventListener("click", resync);
 els.postBtn.addEventListener("click", () => {
   if (!overlayOpen()) openCompose("text");
 });
-for (const field of [els.scheduleDate, els.scheduleHour, els.scheduleMinute, els.scheduleSecond, els.scheduleZone]) {
+for (const field of [els.scheduleDate, els.scheduleTime, els.scheduleZone]) {
   field.addEventListener("input", updateScheduleZoneNote);
   field.addEventListener("change", updateScheduleZoneNote);
 }
@@ -1127,9 +1110,6 @@ els.movieConfigForm.addEventListener("submit", async (event) => {
 
 els.userConfigForm.elements.jpegQuality.addEventListener("input", updateJpegQualityLabel);
 els.userConfigForm.elements.screenshotSize.addEventListener("change", updateJpegQualityLabel);
-els.video.addEventListener("loadeddata", () => {
-  refreshJpegEstimates();
-});
 
 els.userConfigForm.addEventListener("submit", async (event) => {
   event.preventDefault();

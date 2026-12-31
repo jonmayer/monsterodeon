@@ -518,8 +518,14 @@ button:disabled {
   min-width: 10rem;
 }
 
-.start-time-row input[type="number"] {
-  width: 4.2rem;
+.start-time-row input[type="text"] {
+  width: 8.5rem;
+}
+
+.start-time-row input::placeholder,
+.config-form input::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
 }
 
 .config-label-row {

@@ -48,10 +48,19 @@ describe("formatMovieShare", () => {
     assert.match(text, /^followedHashtag: Monsterdon$/m);
   });
 
-  it("strips # from posting hashtags so the share body is not tagged", () => {
-    const text = formatMovieShare({ ...movie, postHashtags: "#monsterdon, #Other" });
+  it("strips # from every body value so the share body is not tagged", () => {
+    const text = formatMovieShare({
+      ...movie,
+      videoName: "Flower #Night",
+      postHashtags: "#monsterdon, #Other",
+      followedHashtag: "#Monsterdon",
+      contentWarning: "#spoilers ahead",
+    });
+    assert.match(text, /^videoName: Flower Night$/m);
     assert.match(text, /^postHashtags: monsterdon, Other$/m);
-    assert.equal(text.includes("#monsterdon"), false);
+    assert.match(text, /^followedHashtag: Monsterdon$/m);
+    assert.match(text, /^contentWarning: spoilers ahead$/m);
+    assert.equal(text.includes("#"), false);
   });
 });
 
@@ -60,8 +69,8 @@ describe("parseMovieShare", () => {
     assert.deepEqual(parseMovieShare(formatMovieShare(movie)), {
       videoName: "Flower",
       videoUrl: movie.videoUrl,
-      postHashtags: "monsterdon",
-      followedHashtag: "monsterdon",
+      postHashtags: "#monsterdon",
+      followedHashtag: "#monsterdon",
       visibility: "unlisted",
       sensitive: true,
       contentWarning: "bright colors",
@@ -78,7 +87,7 @@ describe("parseMovieShare", () => {
     };
     const text = formatMovieShare(shared);
 
-    assert.match(text, /^startTime: 2026-12-30 20:00:00$/m);
+    assert.match(text, /^startTime: 2026-12-30 20:00$/m);
     assert.match(text, /^timeZone: America\/New_York$/m);
     assert.match(text, /^startAt: 2026-12-31T01:00:00.000Z$/m);
     assert.equal(parseMovieShare(text).startAt, shared.startAt);
@@ -120,6 +129,19 @@ Sensitive: yes
   it("parses a body that starts at the version line", () => {
     const parsed = parseMovieShare("version: 1\nvideoName: Flower\n");
     assert.equal(parsed.videoName, "Flower");
+  });
+
+  it("puts # back on hashtag fields when a share is parsed", () => {
+    const parsed = parseMovieShare([
+      "version: 1",
+      "videoName: Flower",
+      "postHashtags: monsterdon, Other",
+      "followedHashtag: Monsterdon",
+      "contentWarning: spoilers ahead",
+    ].join("\n"));
+    assert.equal(parsed.postHashtags, "#monsterdon #Other");
+    assert.equal(parsed.followedHashtag, "#Monsterdon");
+    assert.equal(parsed.contentWarning, "spoilers ahead");
   });
 
   it("rejects a share whose version is not 1", () => {
