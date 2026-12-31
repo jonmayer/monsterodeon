@@ -148,7 +148,7 @@
                   <label for="movie-select">Saved movie</label>
                   <span class="help-tip">
                     <button type="button" class="help-btn" aria-label="Help for saved movie" aria-describedby="help-saved-movie">?</button>
-                    <span id="help-saved-movie" class="help-tip-text" role="tooltip">Choose a saved movie to restore its settings. An armed movie stays armed while another movie is selected, and it comes back armed when you choose it again or reload the page. New movie starts a blank configuration without deleting the movies already saved. The first visit saves Big Buck Bunny as an example movie, with posting and following hashtags #monsterodeon_testing. Delete All removes every saved movie after a confirmation, then adds Big Buck Bunny back.</span>
+                    <span id="help-saved-movie" class="help-tip-text" role="tooltip">Choose a saved movie to restore its settings. Only the currently selected movie can be played. An armed movie stays armed while another movie is selected, and it comes back armed when you choose it again or reload the page. New movie starts a blank configuration without deleting the movies already saved. The first visit saves Big Buck Bunny as an example movie, with posting and following hashtags #monsterodeon_testing. Delete All removes every saved movie after a confirmation, then adds Big Buck Bunny back.</span>
                   </span>
                 </div>
                 <select id="movie-select"></select>
@@ -205,7 +205,7 @@
             <div class="config-actions">
               <span class="help-tip">
                 <button type="button" id="schedule-btn" aria-describedby="help-schedule">Arm schedule</button>
-                <span id="help-schedule" class="help-tip-text" role="tooltip">Arm schedule starts the countdown and begins buffering. Disarm schedule cancels that countdown. Choosing another saved movie keeps this movie armed, and selecting it again or reloading the page restores the armed schedule. The configuration screen stays open.</span>
+                <span id="help-schedule" class="help-tip-text" role="tooltip">Arm schedule starts the countdown and begins buffering. Disarm schedule cancels that countdown. Only the currently selected movie can be played. Choosing another saved movie keeps this movie armed, and selecting it again or reloading the page restores the armed schedule. The configuration screen stays open.</span>
               </span>
               <p id="config-schedule-status" class="config-status">No schedule armed</p>
             </div>
