@@ -72,7 +72,7 @@ const els = {
   autoplayOverlay: document.querySelector("#autoplay-overlay"),
   clickToStart: document.querySelector("#click-to-start"),
   playBtn: document.querySelector("#play-btn"),
-  pauseBtn: document.querySelector("#pause-btn"),
+  playIcon: document.querySelector("#play-icon"),
   captureBtn: document.querySelector("#capture-btn"),
   resyncBtn: document.querySelector("#resync-btn"),
   postBtn: document.querySelector("#post-btn"),
@@ -144,10 +144,12 @@ const state = {
     statusEl: document.querySelector("#feed-status"),
     tagEl: document.querySelector("#feed-tag"),
     jumpEl: document.querySelector("#jump-latest"),
+    reconnectEl: document.querySelector("#feed-reconnect"),
     scrollerEl: document.querySelector("#feed-list"),
   }),
   scheduleAt: null, // wall-clock movie sign, in milliseconds
   scheduleTimer: null,
+  armedMovieIds: new Set(), // movies whose schedule stays armed while another movie is selected
   compose: null, // open screenshot or text post, if any
   maxChars: 500,
   publishing: false,
@@ -245,8 +247,9 @@ async function activateMovie(movieId) {
   persistState();
   applyMovieToForm(movie);
   renderMovieSelect();
-  disarmSchedule();
+  stopLiveSchedule();
   await initPlayer();
+  await restoreArmedSchedule();
 }
 
 /** Read one section and keep the other section's saved values. */
@@ -387,8 +390,9 @@ function updateToolbar() {
   const captureKey = state.config.captureKey.toUpperCase();
   const resyncKey = state.config.resyncKey.toUpperCase();
 
-  els.playBtn.disabled = !paused;
-  els.pauseBtn.disabled = paused;
+  els.playIcon.textContent = paused ? "▶" : "❚❚";
+  els.playBtn.title = paused ? "Play (Space)" : "Pause (Space)";
+  els.playBtn.setAttribute("aria-label", paused ? "Play, Space" : "Pause, Space");
   els.captureBtn.disabled = !els.video.videoWidth;
   els.resyncBtn.disabled = !state.scheduleAt;
   els.captureHotkey.textContent = captureKey;
@@ -441,12 +445,24 @@ async function loadCurrentVideo() {
   }
 }
 
+/** Autoplay blocks need a click. Other play failures are load errors. */
+function showPlayFailure(error) {
+  if (error?.name === "NotAllowedError") {
+    els.autoplayOverlay.classList.remove("hidden");
+    return;
+  }
+  if (error?.name === "AbortError") return;
+  showVideoError(
+    "Could not load this video. Capture needs a CORS-enabled MP4, WebM, or HLS URL.",
+  );
+}
+
 async function playVideo() {
   if (!els.video.paused) return;
   try {
     await els.video.play();
-  } catch {
-    els.autoplayOverlay.classList.remove("hidden");
+  } catch (error) {
+    showPlayFailure(error);
   }
 }
 
@@ -459,7 +475,8 @@ async function togglePlay() {
   else pauseVideo();
 }
 
-function disarmSchedule() {
+/** Stop the live countdown without forgetting that this movie was armed. */
+function stopLiveSchedule() {
   state.scheduleAt = null;
   if (state.scheduleTimer) {
     clearInterval(state.scheduleTimer);
@@ -469,6 +486,57 @@ function disarmSchedule() {
   els.autoplayOverlay.classList.add("hidden");
   setScheduleStatus("No schedule armed");
   updateScheduleButton();
+}
+
+function disarmSchedule() {
+  if (state.activeMovieId) state.armedMovieIds.delete(state.activeMovieId);
+  stopLiveSchedule();
+}
+
+function waitForVideoMetadata() {
+  if (els.video.readyState >= HTMLMediaElement.HAVE_METADATA || els.video.error) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const done = () => {
+      clearTimeout(timer);
+      els.video.removeEventListener("loadedmetadata", done);
+      els.video.removeEventListener("error", done);
+      resolve();
+    };
+    const timer = setTimeout(done, 15000);
+    els.video.addEventListener("loadedmetadata", done, { once: true });
+    els.video.addEventListener("error", done, { once: true });
+  });
+}
+
+/**
+ * Put a previously armed movie back into the armed state after it is
+ * selected again. A start time that has already passed resumes on the
+ * scheduled timeline.
+ */
+async function restoreArmedSchedule() {
+  if (!state.activeMovieId || !state.armedMovieIds.has(state.activeMovieId)) return;
+  const startMs = parseStartAt(state.config.startAt);
+  if (startMs === null) {
+    state.armedMovieIds.delete(state.activeMovieId);
+    return;
+  }
+  if (startMs > Date.now()) {
+    await armSchedule();
+    return;
+  }
+
+  state.scheduleAt = startMs;
+  const timeZone = defaultTimeZone(state.config.timeZone);
+  const shown = formatZonedStart(startMs, timeZone);
+  setScheduleStatus(`Armed for ${shown.date} ${shown.time} ${timeZone}`);
+  if (state.scheduleTimer) clearInterval(state.scheduleTimer);
+  state.scheduleTimer = setInterval(tickSchedule, 200);
+  updateScheduleButton();
+  await waitForVideoMetadata();
+  resync();
+  tickSchedule();
 }
 
 /** One button arms a disarmed movie and disarms an armed movie. */
@@ -494,8 +562,8 @@ async function startScheduledPlayback() {
   try {
     await els.video.play();
     els.autoplayOverlay.classList.add("hidden");
-  } catch {
-    els.autoplayOverlay.classList.remove("hidden");
+  } catch (error) {
+    showPlayFailure(error);
   }
   setScheduleStatus("Movie sign reached");
   if (state.scheduleTimer) {
@@ -537,6 +605,7 @@ async function armSchedule() {
     return;
   }
   state.scheduleAt = startMs;
+  if (state.activeMovieId) state.armedMovieIds.add(state.activeMovieId);
   els.video.pause();
   els.video.currentTime = 0;
   await loadCurrentVideo();
@@ -620,17 +689,19 @@ function closeShare() {
 
 /**
  * Add a parsed share as a new movie. An existing movie with the same
- * video name is left unchanged.
+ * video name is left unchanged. Returns the saved movie, or null when
+ * the share was not imported.
  */
 function importSharedMovie(movie) {
-  if (!shouldImportSharedMovie(state.movies, movie)) return false;
+  if (!shouldImportSharedMovie(state.movies, movie)) return null;
   const imported = { ...movie };
   if (imported.startAt) imported.timeZone = localTimeZone();
-  state.movies.push({
+  const saved = {
     id: crypto.randomUUID(),
     ...imported,
-  });
-  return true;
+  };
+  state.movies.push(saved);
+  return saved;
 }
 
 function statusHasShareTag(status) {
@@ -729,12 +800,16 @@ async function pollEmcees() {
   }
 }
 
-function importSelectedEmceeMovies() {
+async function importSelectedEmceeMovies() {
   const selected = [...els.emceeResults.querySelectorAll("input[type=checkbox]:checked")];
   let imported = 0;
+  let movieToArm = null;
   for (const checkbox of selected) {
     const candidate = state.emceeCandidates[Number(checkbox.dataset.index)];
-    if (candidate && importSharedMovie(candidate.movie)) imported += 1;
+    const saved = candidate ? importSharedMovie(candidate.movie) : null;
+    if (!saved) continue;
+    imported += 1;
+    if (parseStartAt(saved.startAt) !== null) movieToArm = saved;
   }
   if (imported) {
     persistState();
@@ -746,6 +821,10 @@ function importSelectedEmceeMovies() {
   els.emceeImport.disabled = true;
   for (const checkbox of els.emceeResults.querySelectorAll("input[type=checkbox]")) {
     checkbox.disabled = true;
+  }
+  if (movieToArm) {
+    await activateMovie(movieToArm.id);
+    await armSchedule();
   }
 }
 
@@ -968,16 +1047,16 @@ function bindHotkeys() {
       togglePlay();
     } else if (event.key === "ArrowLeft") {
       event.preventDefault();
-      state.player.skip(event.shiftKey ? -60 : -5);
+      state.player.skip(event.shiftKey ? -30 : -1);
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
-      state.player.skip(event.shiftKey ? 60 : 5);
+      state.player.skip(event.shiftKey ? 30 : 1);
     } else if (event.key === ",") {
       event.preventDefault();
-      state.player.skip(-1);
+      state.player.skip(-30);
     } else if (event.key === ".") {
       event.preventDefault();
-      state.player.skip(1);
+      state.player.skip(30);
     } else if (event.key === "[") {
       event.preventDefault();
       state.player.skip(-300);
@@ -1011,8 +1090,7 @@ async function initPlayer() {
   await refreshInstanceLimits();
 }
 
-els.playBtn.addEventListener("click", playVideo);
-els.pauseBtn.addEventListener("click", pauseVideo);
+els.playBtn.addEventListener("click", togglePlay);
 els.captureBtn.addEventListener("click", captureFrame);
 els.resyncBtn.addEventListener("click", resync);
 els.postBtn.addEventListener("click", () => {
@@ -1041,7 +1119,11 @@ els.scheduleTime.addEventListener("blur", () => {
 els.scheduleBtn.addEventListener("click", toggleSchedule);
 els.clickToStart.addEventListener("click", async () => {
   els.autoplayOverlay.classList.add("hidden");
-  await els.video.play();
+  try {
+    await els.video.play();
+  } catch (error) {
+    showPlayFailure(error);
+  }
 });
 els.fullscreenBtn.addEventListener("click", async () => {
   if (document.fullscreenElement) await document.exitFullscreen();
@@ -1080,6 +1162,7 @@ els.movieSelect.addEventListener("change", async () => {
     state.activeMovieId = null;
     applyMovieToForm(blankMovie());
     renderMovieSelect();
+    stopLiveSchedule();
     setSectionStatus(els.movieConfigStatus, "New movie. Save to add it.");
     return;
   }
@@ -1090,6 +1173,7 @@ els.movieSelect.addEventListener("change", async () => {
 els.movieDelete.addEventListener("click", async () => {
   if (!state.activeMovieId) return;
   const removed = state.movies.find((movie) => movie.id === state.activeMovieId);
+  state.armedMovieIds.delete(state.activeMovieId);
   state.movies = state.movies.filter((movie) => movie.id !== state.activeMovieId);
   const next = state.movies[0];
   if (next) {

@@ -49,8 +49,8 @@
             <li>Leave the time zone on your local zone, or pick another zone.</li>
             <li>Click <strong>Arm schedule</strong>.</li>
           </ol>
-          <p>The movie starts buffering immediately. At the chosen moment, playback starts. The countdown appears on the player. Keep this tab open until the movie starts.</p>
-          <p><strong>Disarm schedule</strong> cancels the countdown. <strong>Resync</strong> jumps to the place the schedule says the movie should be. Skew shows whether playback is ahead of or behind that timeline.</p>
+          <p>The movie starts buffering immediately. At the chosen moment, playback starts. The countdown appears on the player. Keep this tab open until the movie starts. Importing a shared movie that already has a valid start time loads that movie and arms the schedule.</p>
+          <p><strong>Disarm schedule</strong> cancels the countdown. Choosing another saved movie leaves this movie armed. Selecting it again restores the armed schedule. <strong>Resync</strong> jumps to the place the schedule says the movie should be. Skew shows whether playback is ahead of or behind that timeline.</p>
 
           <h2>Capture and post</h2>
           <ul>
@@ -62,7 +62,7 @@
 
           <h2>Live pane</h2>
           <p>The pane to the right of the video shows recent posts for the followed hashtag. The default is <code>monsterdon</code>. A leading <code>#</code> is optional.</p>
-          <p>If Mastodon is not configured, the pane asks you to add the server and token. Drag the divider to resize the two panes.</p>
+          <p>If Mastodon is not configured, the pane asks you to add the server and token. If the live stream disconnects, click <strong>Reconnect</strong> to load recent posts and open the stream again. Drag the divider to resize the two panes.</p>
 
           <h2>Mastodon settings</h2>
           <p>In <strong>User Configuration</strong>, save the Mastodon server and access token, then use <strong>Test connection</strong>. The token identifies the account.</p>
@@ -70,7 +70,7 @@
 
           <h2>Share a movie setup</h2>
           <p><strong>Share</strong> builds a post whose title is <code>#monsterodeon configuration for</code> the movie name in quotes. The body lists the movie settings, including the start time and time zone. <code>#</code> is removed from every body value. You can edit the title and the body, then copy or post them. Another Monsterodeon page imports the body from the <code>version:</code> line onward and puts <code>#</code> back on the hashtag fields.</p>
-          <p><strong>Emcees</strong> are Mastodon accounts whose recent posts you can scan. Click <strong>Poll Emcees</strong> to find <code>#monsterodeon</code> movie shares, select the ones you want, and click <strong>Import</strong>. A movie that already has the same name is left unchanged. An imported start time is converted to your local time zone, and the movie still starts at the same moment.</p>
+          <p><strong>Emcees</strong> are Mastodon accounts whose recent posts you can scan. Click <strong>Poll Emcees</strong> to find <code>#monsterodeon</code> movie shares, select the ones you want, and click <strong>Import</strong>. A movie that already has the same name is left unchanged. An imported start time is converted to your local time zone, and the movie still starts at the same moment. If the imported movie has a valid start time, Monsterodeon loads that movie and arms the schedule.</p>
 
           <h2>Keys</h2>
           <ul>
@@ -78,9 +78,9 @@
             <li><code>p</code> text-only post</li>
             <li><code>r</code> resync to the scheduled timeline</li>
             <li>Space play or pause</li>
-            <li>Left / Right skip 5 seconds</li>
-            <li>Shift+Left / Shift+Right skip 1 minute</li>
-            <li><code>,</code> / <code>.</code> skip 1 second</li>
+            <li>Left / Right skip 1 second</li>
+            <li>Shift+Left / Shift+Right skip 30 seconds</li>
+            <li><code>,</code> / <code>.</code> skip 30 seconds</li>
             <li><code>[</code> / <code>]</code> skip 5 minutes</li>
             <li>Escape close the open overlay, or leave fullscreen</li>
           </ul>

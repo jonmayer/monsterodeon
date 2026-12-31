@@ -33,11 +33,11 @@ Movie Configuration:
 
 - Saved movie selector, including **New movie...**, plus Delete
 - Video name and URL
-- Start time as a date field and one time field, plus a time zone. The time field accepts am/pm times such as `9:00pm` and `9pm`, and 24-hour times such as `2100` and `21:00`. Movies start on a minute boundary. One button arms a disarmed movie and disarms an armed movie, and the configuration screen stays open.
+- Start time as a date field and one time field, plus a time zone. The time field accepts am/pm times such as `9:00pm` and `9pm`, and 24-hour times such as `2100` and `21:00`. Movies start on a minute boundary. One button arms a disarmed movie and disarms an armed movie, and the configuration screen stays open. Choosing another saved movie keeps the previous movie armed, and selecting it again restores that armed schedule.
 - Posting hashtags and the followed hashtag
 - Default visibility, sensitive flag, and content warning
 - Test connection checks that the movie URL is playable
-- Share opens an editable post. The title defaults to `#monsterodeon configuration for` the video name in quotes. The body starts at `version: 1` and lists the movie settings, including the start time and time zone. `#` is removed from every body value so those lines do not create extra tags. Post publishes the edited title and body to the user's own account. Import reads the body from the `version:` line onward, so the title can say anything, and puts `#` back on the hashtag fields.
+- Share opens an editable post. The title defaults to `#monsterodeon configuration for` the video name in quotes. The body starts at `version: 1` and lists the movie settings, including the start time and time zone. `#` is removed from every body value so those lines do not create extra tags. Post publishes the edited title and body to the user's own account. Import reads the body from the `version:` line onward, so the title can say anything, and puts `#` back on the hashtag fields. An imported movie with a valid start time is loaded and armed.
 
 User Configuration:
 
@@ -45,7 +45,9 @@ User Configuration:
 - Screenshot size and JPEG quality. Screenshot size is big (up to 1080 pixels wide), regular (up to 640 pixels wide), or small (up to 566 pixels wide). The default is regular. A narrower frame stays at its native size. The quality label shows an approximate JPEG size for the current screenshot size.
 - Emcees: Mastodon accounts whose recent posts can be scanned for `#monsterodeon` movie shares.
 - Test connection checks that the access token can talk to the Mastodon server
-- Poll Emcees scans those recent posts and lists the movie configurations it finds. Select the ones to import, then click Import. A saved movie with the same video name is left unchanged. An imported start time is converted to this browser's time zone, and the movie still starts at the same moment the emcee chose.
+- Poll Emcees scans those recent posts and lists the movie configurations it finds. Select the ones to import, then click Import. A saved movie with the same video name is left unchanged. An imported start time is converted to this browser's time zone, and the movie still starts at the same moment the emcee chose. If the imported movie has a valid start time, that movie is loaded and the schedule is armed.
+
+The live pane follows the configured hashtag. If that stream disconnects, **Reconnect** loads recent posts and opens the stream again.
 
 The `?` button beside Access token explains how to create a token on a normal Mastodon server. Grant `read` and `write`. The token already identifies the account.
 
@@ -57,13 +59,13 @@ The video host must send CORS headers. YouTube, Twitch, and Vimeo embeds cannot 
 - `p` open a text-only compose overlay
 - `r` resync to the scheduled movie-sign timeline
 - Space play/pause
-- Left/Right skip 5 seconds
-- Shift+Left/Right skip 1 minute
-- `,` / `.` skip 1 second
+- Left/Right skip 1 second
+- Shift+Left/Right skip 30 seconds
+- `,` / `.` skip 30 seconds
 - `[` / `]` skip 5 minutes
 - Escape abort the open overlay, or exit fullscreen
 
-The player toolbar uses `<<<`, `<<`, `<`, and `‹` to skip back, then play and pause, then the matching forward icons. Each button shows its hotkey under the icon. Inactive buttons gray out and keep their size.
+The player toolbar skips back by 5 minutes, 30 seconds, and 1 second, then shows one play/pause button, then the matching forward skips. The rightmost buttons are Capture, Post, and Resync. Each button shows its hotkey under the icon. Inactive buttons gray out and keep their size.
 
 ## License
 

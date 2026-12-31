@@ -26,17 +26,21 @@ function postTime(value) {
 }
 
 export class LiveFeed {
-  constructor({ listEl, statusEl, tagEl, jumpEl, scrollerEl }) {
+  constructor({ listEl, statusEl, tagEl, jumpEl, reconnectEl, scrollerEl }) {
     this.listEl = listEl;
     this.statusEl = statusEl;
     this.tagEl = tagEl;
     this.jumpEl = jumpEl;
+    this.reconnectEl = reconnectEl;
     this.scrollerEl = scrollerEl;
     this.posts = new Map();
     this.stream = null;
+    this.streamId = 0;
+    this.config = null;
     this.followLatest = true;
     this.scrollerEl.addEventListener("scroll", () => this.onScroll());
     this.jumpEl.addEventListener("click", () => this.jumpToLatest());
+    this.reconnectEl.addEventListener("click", () => this.reconnect());
   }
 
   onScroll() {
@@ -50,7 +54,18 @@ export class LiveFeed {
     this.jumpEl.classList.add("hidden");
   }
 
+  setReconnectVisible(visible) {
+    this.reconnectEl.classList.toggle("hidden", !visible);
+  }
+
+  /** Show that the live stream stopped, and offer a reconnect button. */
+  markDisconnected(message) {
+    this.statusEl.textContent = message;
+    this.setReconnectVisible(true);
+  }
+
   async stop() {
+    this.streamId += 1;
     if (this.stream) {
       this.stream.subscription.unsubscribe();
       this.stream.client.close();
@@ -60,7 +75,9 @@ export class LiveFeed {
 
   /** Replace the current feed with posts for the configured hashtag. */
   async start(config) {
+    this.config = config;
     await this.stop();
+    this.setReconnectVisible(false);
     this.posts.clear();
     this.listEl.innerHTML = "";
     const tag = normalizeHashtag(config.followedHashtag);
@@ -73,17 +90,50 @@ export class LiveFeed {
 
     this.statusEl.textContent = `Loading #${tag}...`;
     try {
-      const { instance } = await verifyConnection(config);
-      const statuses = await fetchTagTimeline(config, tag);
-      for (const status of statuses) {
-        this.upsert(status, false);
-      }
-      this.statusEl.textContent = statuses.length ? "" : `No recent posts for #${tag}.`;
-      this.stream = await this.openStream(config, tag, instance);
-      this.consume(this.stream.subscription);
+      await this.loadTimeline(config, tag, false);
+      await this.connectStream(config, tag);
     } catch (error) {
-      this.statusEl.textContent = error.message || "Could not load the live pane.";
+      this.markDisconnected(error.message || "Could not load the live pane.");
     }
+  }
+
+  /** Reload recent posts and open the stream again, keeping posts already shown. */
+  async reconnect() {
+    const config = this.config;
+    const tag = normalizeHashtag(config?.followedHashtag);
+    if (!hasMastodonConfig(config) || !tag) {
+      this.statusEl.textContent = "Configure Mastodon and a followed hashtag to load the live pane.";
+      this.setReconnectVisible(false);
+      return;
+    }
+
+    this.setReconnectVisible(false);
+    this.statusEl.textContent = "Reconnecting...";
+    await this.stop();
+    try {
+      await this.loadTimeline(config, tag, true);
+      await this.connectStream(config, tag);
+    } catch (error) {
+      this.markDisconnected(error.message || "Could not reconnect the live pane.");
+    }
+  }
+
+  async loadTimeline(config, tag, keepExisting) {
+    const statuses = await fetchTagTimeline(config, tag);
+    if (keepExisting) {
+      for (const status of [...statuses].reverse()) {
+        this.upsert(status, !this.posts.has(status.id));
+      }
+    } else {
+      for (const status of statuses) this.upsert(status, false);
+    }
+    this.statusEl.textContent = this.posts.size ? "" : `No recent posts for #${tag}.`;
+  }
+
+  async connectStream(config, tag) {
+    const { instance } = await verifyConnection(config);
+    this.stream = await this.openStream(config, tag, instance);
+    this.consume(this.stream.subscription, this.streamId);
   }
 
   /** Try once, wait briefly, then try the socket one more time. */
@@ -96,16 +146,18 @@ export class LiveFeed {
     }
   }
 
-  async consume(subscription) {
+  async consume(subscription, streamId) {
     try {
       for await (const event of subscription) {
+        if (streamId !== this.streamId) return;
         if (event.event === "update") this.upsert(event.payload, true);
         if (event.event === "status.update") this.upsert(event.payload, false);
         if (event.event === "delete") this.remove(event.payload);
       }
     } catch {
-      this.statusEl.textContent = "Live stream disconnected.";
+      // The stream ended or the socket failed. The button below lets the user try again.
     }
+    if (streamId === this.streamId) this.markDisconnected("Live stream disconnected.");
   }
 
   /**

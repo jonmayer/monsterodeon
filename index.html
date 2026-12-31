@@ -59,7 +59,10 @@
               <strong>Live</strong>
               <span id="feed-tag">#monsterdon</span>
             </div>
-            <div id="feed-status" class="feed-status">Configure Mastodon to load the live pane.</div>
+            <div class="feed-status-row">
+              <div id="feed-status" class="feed-status">Configure Mastodon to load the live pane.</div>
+              <button type="button" id="feed-reconnect" class="hidden">Reconnect</button>
+            </div>
             <button type="button" id="jump-latest" class="jump-latest hidden">Jump to latest</button>
             <div id="feed-list" class="feed-list"></div>
           </aside>
@@ -67,7 +70,7 @@
 
         <!--
           Toolbar buttons stay in place. Inactive ones gray out instead of
-          hiding or changing size, so play and pause never shift the layout.
+          hiding or changing size.
         -->
         <section class="controls">
           <div class="toolbar" role="toolbar" aria-label="Playback">
@@ -75,37 +78,25 @@
               <span class="toolbar-icon">&lt;&lt;&lt;</span>
               <span class="toolbar-hotkey">[</span>
             </button>
-            <button type="button" class="icon-btn" data-skip="-60" title="Back 1 minute (Shift+Left)" aria-label="Back 1 minute, Shift+Left">
+            <button type="button" class="icon-btn" data-skip="-30" title="Back 30 seconds (,)" aria-label="Back 30 seconds, comma">
               <span class="toolbar-icon">&lt;&lt;</span>
-              <span class="toolbar-hotkey">⇧←</span>
-            </button>
-            <button type="button" class="icon-btn" data-skip="-5" title="Back 5 seconds (Left)" aria-label="Back 5 seconds, Left">
-              <span class="toolbar-icon">&lt;</span>
-              <span class="toolbar-hotkey">←</span>
-            </button>
-            <button type="button" class="icon-btn" data-skip="-1" title="Back 1 second (,)" aria-label="Back 1 second, comma">
-              <span class="toolbar-icon">&#8249;</span>
               <span class="toolbar-hotkey">,</span>
             </button>
+            <button type="button" class="icon-btn" data-skip="-1" title="Back 1 second (Left)" aria-label="Back 1 second, Left">
+              <span class="toolbar-icon">&#8249;</span>
+              <span class="toolbar-hotkey">←</span>
+            </button>
             <button type="button" class="icon-btn" id="play-btn" title="Play (Space)" aria-label="Play, Space">
-              <span class="toolbar-icon">&#9654;</span>
+              <span class="toolbar-icon" id="play-icon">&#9654;</span>
               <span class="toolbar-hotkey">Space</span>
             </button>
-            <button type="button" class="icon-btn" id="pause-btn" title="Pause (Space)" aria-label="Pause, Space">
-              <span class="toolbar-icon">&#10074;&#10074;</span>
-              <span class="toolbar-hotkey">Space</span>
-            </button>
-            <button type="button" class="icon-btn" data-skip="1" title="Forward 1 second (.)" aria-label="Forward 1 second, period">
+            <button type="button" class="icon-btn" data-skip="1" title="Forward 1 second (Right)" aria-label="Forward 1 second, Right">
               <span class="toolbar-icon">&#8250;</span>
-              <span class="toolbar-hotkey">.</span>
-            </button>
-            <button type="button" class="icon-btn" data-skip="5" title="Forward 5 seconds (Right)" aria-label="Forward 5 seconds, Right">
-              <span class="toolbar-icon">&gt;</span>
               <span class="toolbar-hotkey">→</span>
             </button>
-            <button type="button" class="icon-btn" data-skip="60" title="Forward 1 minute (Shift+Right)" aria-label="Forward 1 minute, Shift+Right">
+            <button type="button" class="icon-btn" data-skip="30" title="Forward 30 seconds (.)" aria-label="Forward 30 seconds, period">
               <span class="toolbar-icon">&gt;&gt;</span>
-              <span class="toolbar-hotkey">⇧→</span>
+              <span class="toolbar-hotkey">.</span>
             </button>
             <button type="button" class="icon-btn" data-skip="300" title="Forward 5 minutes (])" aria-label="Forward 5 minutes, ]">
               <span class="toolbar-icon">&gt;&gt;&gt;</span>
@@ -116,13 +107,13 @@
               <span class="toolbar-label">Capture</span>
               <span class="toolbar-hotkey" id="capture-hotkey">C</span>
             </button>
-            <button type="button" id="resync-btn" title="Resync to the scheduled timeline (R)" aria-label="Resync, R">
-              <span class="toolbar-label">Resync</span>
-              <span class="toolbar-hotkey" id="resync-hotkey">R</span>
-            </button>
             <button type="button" id="post-btn" title="Text-only post (P)" aria-label="Text-only post, P">
               <span class="toolbar-label">Post</span>
               <span class="toolbar-hotkey">P</span>
+            </button>
+            <button type="button" id="resync-btn" title="Resync to the scheduled timeline (R)" aria-label="Resync, R">
+              <span class="toolbar-label">Resync</span>
+              <span class="toolbar-hotkey" id="resync-hotkey">R</span>
             </button>
           </div>
 
@@ -156,7 +147,7 @@
                   <label for="movie-select">Saved movie</label>
                   <span class="help-tip">
                     <button type="button" class="help-btn" aria-label="Help for saved movie" aria-describedby="help-saved-movie">?</button>
-                    <span id="help-saved-movie" class="help-tip-text" role="tooltip">Choose a saved movie to restore its settings. New movie starts a blank configuration without deleting the movies already saved.</span>
+                    <span id="help-saved-movie" class="help-tip-text" role="tooltip">Choose a saved movie to restore its settings. An armed movie stays armed while another movie is selected, and it comes back armed when you choose it again. New movie starts a blank configuration without deleting the movies already saved.</span>
                   </span>
                 </div>
                 <select id="movie-select"></select>
@@ -213,7 +204,7 @@
             <div class="config-actions">
               <span class="help-tip">
                 <button type="button" id="schedule-btn" aria-describedby="help-schedule">Arm schedule</button>
-                <span id="help-schedule" class="help-tip-text" role="tooltip">Arm schedule starts the countdown and begins buffering. Disarm schedule cancels that countdown. The configuration screen stays open.</span>
+                <span id="help-schedule" class="help-tip-text" role="tooltip">Arm schedule starts the countdown and begins buffering. Disarm schedule cancels that countdown. Choosing another saved movie keeps this movie armed, and selecting it again restores the armed schedule. The configuration screen stays open.</span>
               </span>
               <p id="config-schedule-status" class="config-status">No schedule armed</p>
             </div>
@@ -340,7 +331,7 @@
                 <label for="emcees">Emcees</label>
                 <span class="help-tip">
                   <button type="button" class="help-btn" aria-label="Help for emcees" aria-describedby="emcees-help">?</button>
-                  <span id="emcees-help" class="help-tip-text" role="tooltip">Emcees are Mastodon accounts whose recent posts Poll Emcees scans for #monsterodeon movie shares. You choose which found movies to import. A saved movie with the same video name is left unchanged.</span>
+                  <span id="emcees-help" class="help-tip-text" role="tooltip">Emcees are Mastodon accounts whose recent posts Poll Emcees scans for #monsterodeon movie shares. You choose which found movies to import. A saved movie with the same video name is left unchanged. An imported movie with a valid start time is loaded and armed.</span>
                 </span>
               </div>
               <textarea id="emcees" name="emcees" rows="3" placeholder="@host or @host@server, one per line"></textarea>
@@ -356,7 +347,7 @@
               </span>
               <span class="help-tip">
                 <button type="button" id="poll-emcees" aria-describedby="help-poll-emcees">Poll Emcees</button>
-                <span id="help-poll-emcees" class="help-tip-text" role="tooltip">Scan recent posts from each emcee for #monsterodeon movie shares, then choose which ones to import.</span>
+                <span id="help-poll-emcees" class="help-tip-text" role="tooltip">Scan recent posts from each emcee for #monsterodeon movie shares, then choose which ones to import. An imported movie with a valid start time is loaded and armed.</span>
               </span>
             </div>
             <p id="user-config-status" class="config-status"></p>

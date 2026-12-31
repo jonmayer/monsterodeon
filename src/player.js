@@ -54,6 +54,10 @@ export class Player {
    * Replace the current source and start buffering immediately.
    * Resolves once an HLS manifest is parsed. Progressive files start loading
    * and resolve without waiting for the first frame.
+   *
+   * The element is reset before a new source is attached. hls.js plays
+   * through a MediaSource blob URL, and calling load() after that attach
+   * can revoke the blob and leave the element with a format error.
    */
   async load(url) {
     this.destroyHls();
@@ -61,6 +65,7 @@ export class Player {
     this.video.removeAttribute("src");
     this.video.crossOrigin = "anonymous";
     this.video.preload = "auto";
+    this.video.load();
 
     if (isHlsUrl(url)) {
       if (Hls.isSupported()) {
@@ -78,15 +83,17 @@ export class Player {
           this.hls.loadSource(url);
           this.hls.attachMedia(this.video);
         });
-      } else if (this.video.canPlayType("application/vnd.apple.mpegurl")) {
-        this.video.src = url;
-      } else {
-        throw new Error("This browser cannot play HLS.");
+        return;
       }
-    } else {
-      this.video.src = url;
+      if (this.video.canPlayType("application/vnd.apple.mpegurl")) {
+        this.video.src = url;
+        this.video.load();
+        return;
+      }
+      throw new Error("This browser cannot play HLS.");
     }
 
+    this.video.src = url;
     this.video.load();
   }
 
