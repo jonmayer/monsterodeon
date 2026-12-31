@@ -34,7 +34,7 @@ Movie Configuration:
 - Saved movie selector, including **New movie...**, plus Delete
 - Video name and URL
 - Start time as a date field and one time field, plus a time zone. The time field accepts am/pm times such as `9:00pm` and `9pm`, and 24-hour times such as `2100` and `21:00`. Movies start on a minute boundary. One button arms a disarmed movie and disarms an armed movie, and the configuration screen stays open. Choosing another saved movie keeps the previous movie armed, and selecting it again restores that armed schedule.
-- Posting hashtags and the followed hashtag
+- Posting hashtags and the followed hashtag. Tag names may contain only letters, numbers, and underscores. When a tags box is finished, other characters are removed.
 - Default visibility, sensitive flag, and content warning
 - Test connection checks that the movie URL is playable
 - Share opens an editable post. The title defaults to `#monsterodeon configuration for` the video name in quotes. The body starts at `version: 1` and lists the movie settings, including the start time and time zone. `#` is removed from every body value so those lines do not create extra tags. Post publishes the edited title and body to the user's own account. Import reads the body from the `version:` line onward, so the title can say anything, and puts `#` back on the hashtag fields. An imported movie with a valid start time is loaded and armed.

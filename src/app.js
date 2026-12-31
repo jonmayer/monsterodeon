@@ -15,6 +15,8 @@ import {
   movieFromConfig,
   movieLabel,
   NEW_MOVIE_VALUE,
+  sanitizeFollowedHashtag,
+  sanitizePostHashtags,
   saveAppState,
   screenshotOutputSize,
 } from "./config.js";
@@ -133,6 +135,8 @@ const els = {
 };
 
 const loaded = loadAppState();
+// Keep stored movies legal after dropping characters that tags cannot contain.
+if (loaded.tagsSanitized) saveAppState(loaded);
 
 const state = {
   config: loaded.config,
@@ -264,8 +268,21 @@ function readConfigSection(form) {
   }
   next.captureKey = "c";
   next.resyncKey = "r";
-  if (form === els.movieConfigForm) Object.assign(next, readScheduleFields());
+  if (form === els.movieConfigForm) {
+    Object.assign(next, readScheduleFields());
+    next.postHashtags = sanitizePostHashtags(next.postHashtags);
+    next.followedHashtag = sanitizeFollowedHashtag(next.followedHashtag);
+  }
   return next;
+}
+
+/** Rewrite a finished tags box so only legal tag characters remain. */
+function sanitizeTagField(field) {
+  if (field === els.movieConfigForm.elements.postHashtags) {
+    field.value = sanitizePostHashtags(field.value);
+  } else if (field === els.movieConfigForm.elements.followedHashtag) {
+    field.value = sanitizeFollowedHashtag(field.value);
+  }
 }
 
 /** Fill the time-zone list once, with this browser's zone first. */
@@ -694,7 +711,11 @@ function closeShare() {
  */
 function importSharedMovie(movie) {
   if (!shouldImportSharedMovie(state.movies, movie)) return null;
-  const imported = { ...movie };
+  const imported = {
+    ...movie,
+    postHashtags: sanitizePostHashtags(movie.postHashtags),
+    followedHashtag: sanitizeFollowedHashtag(movie.followedHashtag),
+  };
   if (imported.startAt) imported.timeZone = localTimeZone();
   const saved = {
     id: crypto.randomUUID(),
@@ -1116,6 +1137,13 @@ els.scheduleTime.addEventListener("blur", () => {
   updateScheduleTimeValidity();
   updateScheduleZoneNote();
 });
+for (const field of [
+  els.movieConfigForm.elements.postHashtags,
+  els.movieConfigForm.elements.followedHashtag,
+]) {
+  field.addEventListener("change", () => sanitizeTagField(field));
+  field.addEventListener("blur", () => sanitizeTagField(field));
+}
 els.scheduleBtn.addEventListener("click", toggleSchedule);
 els.clickToStart.addEventListener("click", async () => {
   els.autoplayOverlay.classList.add("hidden");

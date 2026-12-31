@@ -55,11 +55,14 @@ export function blankMovie() {
 }
 
 function normalizeMovie(movie) {
-  return {
+  const normalized = {
     id: movie.id || crypto.randomUUID(),
     ...blankMovie(),
     ...movieFromConfig({ ...DEFAULT_CONFIG, ...movie }),
   };
+  normalized.postHashtags = sanitizePostHashtags(normalized.postHashtags);
+  normalized.followedHashtag = sanitizeFollowedHashtag(normalized.followedHashtag);
+  return normalized;
 }
 
 function movieLabel(movie) {
@@ -75,13 +78,20 @@ export function loadAppState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const saved = raw ? JSON.parse(raw) : {};
-    const movies = Array.isArray(saved.movies)
-      ? saved.movies.map(normalizeMovie)
-      : [];
+    const sourceMovies = Array.isArray(saved.movies) ? saved.movies : [];
+    const movies = sourceMovies.map(normalizeMovie);
 
     if (!movies.length && (saved.videoUrl || saved.videoName)) {
       movies.push(normalizeMovie(saved));
     }
+
+    const tagsSanitized = movies.some((movie, index) => {
+      const source = sourceMovies[index] || saved;
+      return (
+        String(source.postHashtags ?? movie.postHashtags) !== movie.postHashtags ||
+        String(source.followedHashtag ?? movie.followedHashtag) !== movie.followedHashtag
+      );
+    });
 
     const activeMovieId = movies.some((movie) => movie.id === saved.activeMovieId)
       ? saved.activeMovieId
@@ -100,9 +110,11 @@ export function loadAppState() {
     delete config.screenshotHeight;
     config.screenshotSize = migrateScreenshotSize(saved);
     delete config.screenshotSizeNames;
-    return { config, movies, activeMovieId };
+    config.postHashtags = sanitizePostHashtags(config.postHashtags);
+    config.followedHashtag = sanitizeFollowedHashtag(config.followedHashtag);
+    return { config, movies, activeMovieId, tagsSanitized };
   } catch {
-    return { config: { ...DEFAULT_CONFIG }, movies: [], activeMovieId: null };
+    return { config: { ...DEFAULT_CONFIG }, movies: [], activeMovieId: null, tagsSanitized: false };
   }
 }
 
@@ -111,9 +123,15 @@ export function saveAppState({ config, movies, activeMovieId }) {
     ...config,
     captureKey: "c",
     resyncKey: "r",
-    movies,
+    movies: (movies || []).map((movie) => ({
+      ...movie,
+      postHashtags: sanitizePostHashtags(movie.postHashtags),
+      followedHashtag: sanitizeFollowedHashtag(movie.followedHashtag),
+    })),
     activeMovieId,
   };
+  saved.postHashtags = sanitizePostHashtags(saved.postHashtags);
+  saved.followedHashtag = sanitizeFollowedHashtag(saved.followedHashtag);
   delete saved.username;
   delete saved.screenshotHeight;
   saved.screenshotSize = normalizeScreenshotSize(saved.screenshotSize);
@@ -178,19 +196,47 @@ export function shouldImportSharedMovie(movies, movie) {
 
 export { movieLabel };
 
+/** Keep only letters, numbers, and underscores in a tag name. */
+export function sanitizeHashtagName(value) {
+  return String(value || "").replace(/[^A-Za-z0-9_]/g, "");
+}
+
+/**
+ * Clean one tag. A leading # is kept when the user typed one.
+ * An empty name after sanitizing is dropped.
+ */
+export function sanitizeHashtagToken(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return "";
+  const hashed = raw.startsWith("#");
+  const name = sanitizeHashtagName(hashed ? raw.slice(1) : raw);
+  if (!name) return "";
+  return hashed ? `#${name}` : name;
+}
+
+/** Clean a posting-hashtag list and separate the kept tags with spaces. */
+export function sanitizePostHashtags(value) {
+  return String(value || "")
+    .split(/[\s,]+/)
+    .map((tag) => sanitizeHashtagToken(tag))
+    .filter(Boolean)
+    .join(" ");
+}
+
+/** Clean the single followed hashtag. */
+export function sanitizeFollowedHashtag(value) {
+  return sanitizeHashtagToken(value);
+}
+
 /** Turn "#Monsterdon" or "monsterdon" into "monsterdon" for API calls. */
 export function normalizeHashtag(value) {
-  return String(value || "")
-    .trim()
-    .replace(/^#/, "")
-    .toLowerCase();
+  return sanitizeHashtagName(String(value || "").trim().replace(/^#/, "")).toLowerCase();
 }
 
 /** Split a textarea of tags into a list that always starts with "#". */
 export function parseHashtagList(value) {
-  return String(value || "")
-    .split(/[\s,]+/)
-    .map((tag) => tag.trim())
+  return sanitizePostHashtags(value)
+    .split(/\s+/)
     .filter(Boolean)
     .map((tag) => (tag.startsWith("#") ? tag : `#${tag}`));
 }
