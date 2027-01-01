@@ -3,7 +3,7 @@
 
   The first page is loaded over REST, then new posts arrive over the
   streaming API. Scrolling down freezes the view so new posts do not yank
-  the reader back to the top.
+  the reader back to the top. Only the newest posts stay in the pane.
 */
 
 import DOMPurify from "dompurify";
@@ -14,6 +14,13 @@ const SANITIZE = {
   ALLOWED_TAGS: ["p", "br", "a", "span"],
   ALLOWED_ATTR: ["href", "class", "rel", "target"],
 };
+
+export const FEED_MAX_POSTS = 150;
+
+/** Drop the oldest displayed ids once the live pane is over the cap. */
+export function excessFeedIds(orderedIds, max = FEED_MAX_POSTS) {
+  return orderedIds.slice(max);
+}
 
 /** Keep Mastodon formatting, but drop scripts and unexpected markup. */
 function sanitizeStatusHtml(html) {
@@ -179,11 +186,18 @@ export class LiveFeed {
     }
     if (this.followLatest) this.scrollerEl.scrollTop = 0;
     if (this.statusEl.textContent.startsWith("No recent")) this.statusEl.textContent = "";
+    this.trim();
   }
 
   remove(id) {
     this.posts.delete(id);
     this.listEl.querySelector(`[data-id="${id}"]`)?.remove();
+  }
+
+  /** Keep the newest posts and free the older ones. */
+  trim() {
+    const orderedIds = [...this.listEl.children].map((node) => node.dataset.id);
+    for (const id of excessFeedIds(orderedIds)) this.remove(id);
   }
 
   render(status, current) {

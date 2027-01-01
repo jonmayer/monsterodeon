@@ -3,6 +3,25 @@
 All notable changes to Monsterodeon are recorded here.
 This project uses [Semantic Versioning](https://semver.org/).
 
+## [0.1.2] - 2026-12-31
+
+### Added
+
+- The setup wizard checks the Mastodon instance, identifies its software,
+  and shows matching token instructions.
+- `#/reset` clears saved settings and starts as a new user.
+
+### Changed
+
+- The first-visit screen offers Setup Wizard or Skip. Skip opens Configuration.
+- User Configuration calls the account field Mastodon instance.
+- The player stays within the window height. The live pane scrolls on its own
+  and keeps the newest 150 posts.
+
+### Fixed
+
+- The live pane no longer grows without bound and pushes the toolbar down.
+
 ## [0.1.1] - 2026-12-30
 
 ### Added
